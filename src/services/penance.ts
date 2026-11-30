@@ -169,7 +169,7 @@ export async function applyRankDecay(db: Db, profileId: string, now: Date = new 
     if (since) await settingsRepo.set(db, profileId, SHATTERED_KEY, dateKeySchema, null);
     return { demoted: null, daysLeft: null };
   }
-  if (!since || (await activeRest(db, profileId))) {
+  if (!since || (await activeRest(db, profileId, now))) {
     // Empieza (o se congela, en descanso) la cuenta desde hoy
     await settingsRepo.set(db, profileId, SHATTERED_KEY, dateKeySchema, today);
     return { demoted: null, daysLeft: DEMOTION_DAYS };

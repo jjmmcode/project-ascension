@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { migrateBarbellPlates } from './barbell';
 import type { Db } from '@/database/types';
 import { transaction } from '@/database/transaction';
 import { settingsRepo } from '@/database/repositories/settings';
@@ -178,6 +179,7 @@ const pendingUpdates = new Map<string, Promise<void>>();
 async function runPlanUpdates(db: Db, profileId: string): Promise<void> {
   await update20261119(db, profileId);
   await update20261120(db, profileId);
+  await migrateBarbellPlates(db, profileId);
 }
 
 const UPDATE_2026_11_20 = 'plan.update.2026-11-20';

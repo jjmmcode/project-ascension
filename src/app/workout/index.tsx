@@ -6,6 +6,8 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { playSound } from '@/features/sound/sound';
+import { barFor, getBarWeights, setBarWeight } from '@/services/barbell';
+import { BAR_OPTIONS, platesFromTotal, totalFromPlates } from '@/features/training/barbell';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { AppText, Button, Card, EmptyState, RankBadge, Screen, TextField, XPBar } from '@/components/ui';
 import { bodyMetricsRepo } from '@/database';
@@ -56,12 +58,15 @@ interface SetRowProps {
   onDelete: (set: WorkoutSet) => void;
   /** Se llama al marcar la serie como hecha (inicia el descanso). */
   onCompleted?: (set: WorkoutSet) => void;
+  /** Ejercicio con barra: se anotan los discos y se suma este peso. null si no es de barra. */
+  barKg?: number | null;
 }
 
-function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted }: SetRowProps) {
+function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = null }: SetRowProps) {
   const db = useSQLiteContext();
   const mode = set.loadMode;
-  const loadValue = mode === 'assisted' ? set.assistanceKg : set.weightKg;
+  const bar = mode === 'external' ? barKg : null;
+  const loadValue = mode === 'assisted' ? set.assistanceKg : bar != null ? platesFromTotal(set.weightKg, bar) : set.weightKg;
   const timed = set.exerciseType === 'time';
   const [reps, setReps] = useState((timed ? set.durationSeconds : set.repetitions)?.toString() ?? '');
   const [kg, setKg] = useState(loadValue != null ? formatNumber(loadValue, 2) : '');
@@ -95,7 +100,7 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted }: SetRowPro
       await workoutsRepo.updateSet(db, set.id, {
         repetitions: timed ? null : r,
         durationSeconds: timed ? r : null,
-        weightKg: mode === 'assisted' ? null : w,
+        weightKg: mode === 'assisted' ? null : bar != null ? totalFromPlates(w, bar) : w,
         assistanceKg: mode === 'assisted' ? w : null,
         bodyweightKg: mode === 'external' ? null : bw,
         completed,
@@ -171,6 +176,9 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted }: SetRowPro
             <Ionicons name="ellipsis-horizontal" size={12} color={colors.textFaint} />
           </Pressable>
           <View style={styles.field}>
+            <AppText variant="caption" style={styles.fieldLabel} numberOfLines={1}>
+              {timed ? 'seg' : 'reps'}
+            </AppText>
             <TextInput
               value={reps}
               onChangeText={setReps}
@@ -182,9 +190,11 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted }: SetRowPro
               accessibilityLabel={`${timed ? 'Segundos' : 'Repeticiones'} serie ${set.setNumber}`}
               selectTextOnFocus
             />
-            <AppText variant="caption">{timed ? 'seg' : 'reps'}</AppText>
           </View>
           <View style={styles.field}>
+            <AppText variant="caption" style={styles.fieldLabel} numberOfLines={1}>
+              {bar != null ? 'discos kg' : FIELD_LABEL[mode]}
+            </AppText>
             <TextInput
               value={kg}
               onChangeText={setKg}
@@ -196,7 +206,6 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted }: SetRowPro
               accessibilityLabel={`${FIELD_LABEL[mode]} serie ${set.setNumber}`}
               selectTextOnFocus
             />
-            <AppText variant="caption">{FIELD_LABEL[mode]}</AppText>
           </View>
           <Pressable
             onPress={toggle}
@@ -208,6 +217,13 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted }: SetRowPro
             <Ionicons name="checkmark" size={22} color={set.completed ? colors.bg : colors.textFaint} />
           </Pressable>
         </View>
+        {bar != null ? (
+          <AppText variant="caption" color={colors.textFaint} style={styles.effective}>
+            {typedKg != null && !Number.isNaN(typedKg)
+              ? `${formatNumber(typedKg)} de discos + ${formatNumber(bar)} de barra = ${formatNumber(totalFromPlates(typedKg, bar)!)} kg total`
+              : `Anota solo los discos; se suma la barra (${formatNumber(bar)} kg)`}
+          </AppText>
+        ) : null}
         {plates ? (
           <AppText variant="caption" color={colors.textFaint} style={styles.effective}>
             {typedKg != null && !Number.isNaN(typedKg) && typedKg > 0
@@ -434,6 +450,17 @@ export default function WorkoutSessionScreen() {
   const bodyweight = usableBodyweight(latestMetric);
   const elapsed = useElapsed(workout?.startedAt);
 
+  const [barWeights, setBarWeights] = useState<Record<string, number>>({});
+  const chooseBar = (exerciseId: string, current: number) =>
+    Alert.alert('Peso de la barra', `Anota solo los discos: la app suma la barra. Ahora: ${formatNumber(current)} kg.`, [
+      ...BAR_OPTIONS.map((kg) => ({
+        text: kg === 0 ? 'Anotar el total (sin sumar barra)' : `${kg} kg${kg === 20 ? ' (olímpica)' : kg === 15 ? ' (de mujer)' : ' (barra corta)'}`,
+        onPress: () => {
+          if (profile) void setBarWeight(db, profile.id, exerciseId, kg).then(load);
+        },
+      })),
+      { text: 'Cancelar', style: 'cancel' as const },
+    ]);
   const load = useCallback(async () => {
     if (!profile) return;
     const w = await workoutsRepo.getInProgress(db, profile.id);
@@ -441,6 +468,7 @@ export default function WorkoutSessionScreen() {
     setSets(w ? await workoutsRepo.listSets(db, w.id) : []);
     setTargets(w ? await sessionTargets(db, w) : new Map());
     setSuggestions(w ? await sessionSuggestions(db, w) : new Map());
+    setBarWeights(await getBarWeights(db, profile.id));
   }, [db, profile]);
 
   useFocusEffect(
@@ -679,12 +707,28 @@ export default function WorkoutSessionScreen() {
                 {target.notes ? ` · ${target.notes}` : ''}
               </AppText>
             ) : null}
-            {suggestions.get(exerciseId) ? <SuggestionLine data={suggestions.get(exerciseId)!} /> : null}
+            {barFor(barWeights, exerciseId) != null && list[0]!.loadMode === 'external' ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cambiar el peso de la barra"
+                style={styles.barChip}
+                onPress={() => chooseBar(exerciseId, barFor(barWeights, exerciseId)!)}
+              >
+                <Ionicons name="barbell-outline" size={16} color={colors.cyan} />
+                <AppText variant="caption" color={colors.text}>
+                  {barFor(barWeights, exerciseId) ? `Barra ${formatNumber(barFor(barWeights, exerciseId)!)} kg` : 'Sin sumar barra'} · cambiar
+                </AppText>
+              </Pressable>
+            ) : null}
+            {suggestions.get(exerciseId) ? (
+              <SuggestionLine data={suggestions.get(exerciseId)!} barKg={list[0]!.loadMode === 'external' ? barFor(barWeights, exerciseId) : null} />
+            ) : null}
             {list.map((s) => (
               <SetRow
                 key={`${s.id}-${s.completed}-${s.bodyweightKg ?? bodyweight ?? 'x'}`}
                 set={s}
                 bodyweightKg={bodyweight}
+                barKg={barFor(barWeights, exerciseId)}
                 onSaved={() => void load()}
                 onCompleted={startRest}
                 onDelete={(x) => void deleteSet(x)}
@@ -740,22 +784,23 @@ export default function WorkoutSessionScreen() {
   );
 }
 
-function SuggestionLine({ data }: { data: { suggestion: Suggestion; last: WorkoutSet[] } }) {
+function SuggestionLine({ data, barKg = null }: { data: { suggestion: Suggestion; last: WorkoutSet[] }; barKg?: number | null }) {
+  const plates = (kg: number) => (barKg ? ` (${formatNumber(platesFromTotal(kg, barKg)!, 2)} de discos)` : '');
   const s = data.suggestion;
   const what = s.field === 'assistance' ? 'asistencia' : 'peso';
   const last = data.last.map((x) => x.repetitions ?? '–').join(', ');
   if (s.kind === 'increase') {
     return (
       <AppText variant="caption" color={colors.success}>
-        ↑ Toca subir: {what} {formatNumber(s.fromKg, 2)} → {formatNumber(s.toKg, 2)} kg y empieza en {s.reps} reps (la última vez
+        ↑ Toca subir: {what} {formatNumber(s.fromKg, 2)} → {formatNumber(s.toKg, 2)} kg{barKg ? ' total' : ''}{plates(s.toKg)} y empieza en {s.reps} reps (la última vez
         llegaste al tope en todas: {last}).
       </AppText>
     );
   }
   return (
     <AppText variant="caption" color={colors.textMuted}>
-      Mismo {what}
-      {s.kg != null ? ` (${formatNumber(s.kg, 2)} kg)` : ''}: busca {s.goalReps} reps en todas las series. Última vez: {last}.
+      {s.field === 'assistance' ? 'Misma' : 'Mismo'} {what}
+      {s.kg != null ? ` (${formatNumber(s.kg, 2)} kg${barKg ? ` total${plates(s.kg)}` : ''})` : ''}: busca {s.goalReps} reps en todas las series. Última vez: {last}.
     </AppText>
   );
 }
@@ -820,17 +865,28 @@ const styles = StyleSheet.create({
   },
   field: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    minHeight: MIN_TOUCH,
+    justifyContent: 'center',
+    minHeight: MIN_TOUCH + 8,
     paddingHorizontal: spacing.sm,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.bgElevated,
   },
-  input: { flex: 1, color: colors.text, fontSize: 18, fontWeight: '700', paddingVertical: 4 },
+  input: { color: colors.text, fontSize: 22, fontWeight: '700', paddingVertical: 0, paddingHorizontal: 0 },
+  fieldLabel: { fontSize: 11, lineHeight: 14, textTransform: 'uppercase', letterSpacing: 0.5, color: colors.textFaint },
+  barChip: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceHigh,
+  },
   check: {
     width: MIN_TOUCH,
     height: MIN_TOUCH,
