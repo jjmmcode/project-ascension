@@ -6,9 +6,10 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { playSound } from '@/features/sound/sound';
-import { barFor, exerciseUsesBar, getBarWeights, setBarWeight } from '@/services/barbell';
+import { barFor, exerciseUsesBar, getBarWeights, getUnits, setBarWeight, setUnit } from '@/services/barbell';
 import { platesFromTotal, totalFromPlates } from '@/features/training/barbell';
 import { BarPicker } from '@/features/training/BarPicker';
+import { fromUnit, suggestionInUnit, toUnit, type WeightUnit } from '@/features/training/units';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { AppText, Button, Card, EmptyState, RankBadge, Screen, TextField, XPBar } from '@/components/ui';
 import { bodyMetricsRepo } from '@/database';
@@ -61,13 +62,16 @@ interface SetRowProps {
   onCompleted?: (set: WorkoutSet) => void;
   /** Ejercicio con barra: se anotan los discos y se suma este peso. null si no es de barra. */
   barKg?: number | null;
+  /** Unidad en que se anota y muestra el peso (se guarda siempre en kg). */
+  unit?: WeightUnit;
 }
 
-function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = null }: SetRowProps) {
+function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = null, unit: unitProp = 'kg' }: SetRowProps) {
   const db = useSQLiteContext();
   const mode = set.loadMode;
   const bar = mode === 'external' ? barKg : null;
-  const loadValue = mode === 'assisted' ? set.assistanceKg : bar != null ? platesFromTotal(set.weightKg, bar) : set.weightKg;
+  const unit: WeightUnit = mode === 'external' ? unitProp : 'kg';
+  const loadValue = toUnit(mode === 'assisted' ? set.assistanceKg : bar != null ? platesFromTotal(set.weightKg, bar) : set.weightKg, unit);
   const timed = set.exerciseType === 'time';
   const [reps, setReps] = useState((timed ? set.durationSeconds : set.repetitions)?.toString() ?? '');
   const [kg, setKg] = useState(loadValue != null ? formatNumber(loadValue, 2) : '');
@@ -101,7 +105,7 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
       await workoutsRepo.updateSet(db, set.id, {
         repetitions: timed ? null : r,
         durationSeconds: timed ? r : null,
-        weightKg: mode === 'assisted' ? null : bar != null ? totalFromPlates(w, bar) : w,
+        weightKg: mode === 'assisted' ? null : bar != null ? totalFromPlates(fromUnit(w, unit), bar) : fromUnit(w, unit),
         assistanceKg: mode === 'assisted' ? w : null,
         bodyweightKg: mode === 'external' ? null : bw,
         completed,
@@ -194,7 +198,7 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
           </View>
           <View style={styles.field}>
             <AppText variant="caption" style={styles.fieldLabel} numberOfLines={1}>
-              {bar != null ? 'discos kg' : FIELD_LABEL[mode]}
+              {bar != null ? `discos ${unit}` : mode === 'external' ? unit : FIELD_LABEL[mode]}
             </AppText>
             <TextInput
               value={kg}
@@ -221,14 +225,19 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
         {bar != null ? (
           <AppText variant="caption" color={colors.textFaint} style={styles.effective}>
             {typedKg != null && !Number.isNaN(typedKg)
-              ? `${formatNumber(typedKg)} de discos + ${formatNumber(bar)} de barra = ${formatNumber(totalFromPlates(typedKg, bar)!)} kg total`
-              : `Anota solo los discos; se suma la barra (${formatNumber(bar)} kg)`}
+              ? `${formatNumber(typedKg)} de discos + ${formatNumber(toUnit(bar, unit)!)} de barra = ${formatNumber(toUnit(totalFromPlates(fromUnit(typedKg, unit), bar), unit)!)} ${unit} total${unit === 'lb' ? ` (${formatNumber(totalFromPlates(fromUnit(typedKg, unit), bar)!, 1)} kg)` : ''}`
+              : `Anota solo los discos; se suma la barra (${formatNumber(toUnit(bar, unit)!)} ${unit})`}
+          </AppText>
+        ) : null}
+        {bar == null && unit === 'lb' && typedKg != null && !Number.isNaN(typedKg) && typedKg > 0 ? (
+          <AppText variant="caption" color={colors.textFaint} style={styles.effective}>
+            {formatNumber(typedKg)} lb = {formatNumber(fromUnit(typedKg, 'lb')!, 1)} kg
           </AppText>
         ) : null}
         {plates ? (
           <AppText variant="caption" color={colors.textFaint} style={styles.effective}>
             {typedKg != null && !Number.isNaN(typedKg) && typedKg > 0
-              ? `Total de discos ${formatNumber(typedKg)} kg ≈ ${formatNumber(typedKg / 2, 2)} kg por lado`
+              ? `Total de discos ${formatNumber(typedKg)} ${unit} ≈ ${formatNumber(typedKg / 2, 2)} ${unit} por lado`
               : 'Anota el total de discos de ambos lados'}
           </AppText>
         ) : null}
@@ -452,6 +461,7 @@ export default function WorkoutSessionScreen() {
   const elapsed = useElapsed(workout?.startedAt);
 
   const [barWeights, setBarWeights] = useState<Record<string, number>>({});
+  const [units, setUnits] = useState<Record<string, WeightUnit>>({});
   const [barPick, setBarPick] = useState<{ exerciseId: string; name: string } | null>(null);
   const chooseBar = (exerciseId: string, name: string) => setBarPick({ exerciseId, name });
   const load = useCallback(async () => {
@@ -462,6 +472,7 @@ export default function WorkoutSessionScreen() {
     setTargets(w ? await sessionTargets(db, w) : new Map());
     setSuggestions(w ? await sessionSuggestions(db, w) : new Map());
     setBarWeights(await getBarWeights(db, profile.id));
+    setUnits(await getUnits(db, profile.id));
   }, [db, profile]);
 
   useFocusEffect(
@@ -700,6 +711,23 @@ export default function WorkoutSessionScreen() {
                 {target.notes ? ` · ${target.notes}` : ''}
               </AppText>
             ) : null}
+            {list[0]!.loadMode === 'external' ? (
+              <View style={styles.chipRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Unidad: ${units[exerciseId] ?? 'kg'}. Cambiar a ${(units[exerciseId] ?? 'kg') === 'kg' ? 'libras' : 'kilos'}`}
+                  style={styles.barChip}
+                  onPress={() => {
+                    if (profile) void setUnit(db, profile.id, exerciseId, (units[exerciseId] ?? 'kg') === 'kg' ? 'lb' : 'kg').then(load);
+                  }}
+                >
+                  <Ionicons name="swap-vertical" size={16} color={colors.cyan} />
+                  <AppText variant="caption" color={colors.text}>
+                    {(units[exerciseId] ?? 'kg') === 'kg' ? 'kg · pasar a lb' : 'lb · pasar a kg'}
+                  </AppText>
+                </Pressable>
+              </View>
+            ) : null}
             {exerciseUsesBar(exerciseId) && list[0]!.loadMode === 'external' ? (
               <Pressable
                 accessibilityRole="button"
@@ -714,7 +742,11 @@ export default function WorkoutSessionScreen() {
               </Pressable>
             ) : null}
             {suggestions.get(exerciseId) ? (
-              <SuggestionLine data={suggestions.get(exerciseId)!} barKg={list[0]!.loadMode === 'external' ? barFor(barWeights, exerciseId) : null} />
+              <SuggestionLine
+                data={suggestions.get(exerciseId)!}
+                barKg={list[0]!.loadMode === 'external' ? barFor(barWeights, exerciseId) : null}
+                unit={list[0]!.loadMode === 'external' ? (units[exerciseId] ?? 'kg') : 'kg'}
+              />
             ) : null}
             {list.map((s) => (
               <SetRow
@@ -722,6 +754,7 @@ export default function WorkoutSessionScreen() {
                 set={s}
                 bodyweightKg={bodyweight}
                 barKg={barFor(barWeights, exerciseId)}
+                unit={units[exerciseId] ?? 'kg'}
                 onSaved={() => void load()}
                 onCompleted={startRest}
                 onDelete={(x) => void deleteSet(x)}
@@ -788,27 +821,34 @@ export default function WorkoutSessionScreen() {
   );
 }
 
-function SuggestionLine({ data, barKg = null }: { data: { suggestion: Suggestion; last: WorkoutSet[] }; barKg?: number | null }) {
-  const plates = (kg: number) => (barKg ? ` (${formatNumber(platesFromTotal(kg, barKg)!, 2)} de discos)` : '');
+function SuggestionLine({
+  data,
+  barKg = null,
+  unit = 'kg',
+}: {
+  data: { suggestion: Suggestion; last: WorkoutSet[] };
+  barKg?: number | null;
+  unit?: WeightUnit;
+}) {
   const s = data.suggestion;
+  const u = s.field === 'assistance' ? 'kg' : unit;
+  const show = (kg: number) => formatNumber(s.field === 'assistance' ? kg : suggestionInUnit(kg, unit), 2);
+  const plates = (kg: number) => (barKg ? `${show(platesFromTotal(kg, barKg)!)} de discos` : '');
   const what = s.field === 'assistance' ? 'asistencia' : 'peso';
   const last = data.last.map((x) => x.repetitions ?? '–').join(', ');
   if (s.kind === 'increase') {
     return (
       <AppText variant="caption" color={colors.success}>
-        ↑ Toca subir: {what} {formatNumber(s.fromKg, 2)} → {formatNumber(s.toKg, 2)} kg{barKg ? ' total' : ''}{plates(s.toKg)} y empieza en {s.reps} reps (la última vez
-        llegaste al tope en todas: {last}).
+        ↑ Toca subir: {what} {show(s.fromKg)} → {show(s.toKg)} {u}
+        {barKg ? ` total (${plates(s.toKg)})` : ''} y empieza en {s.reps} reps (la última vez llegaste al tope en todas: {last}).
       </AppText>
     );
   }
   return (
     <AppText variant="caption" color={colors.textMuted}>
       {s.field === 'assistance' ? 'Misma' : 'Mismo'} {what}
-      {s.kg != null
-        ? barKg
-          ? ` (${formatNumber(s.kg, 2)} kg total, ${formatNumber(platesFromTotal(s.kg, barKg)!, 2)} de discos)`
-          : ` (${formatNumber(s.kg, 2)} kg)`
-        : ''}: busca {s.goalReps} reps en todas las series. Última vez: {last}.
+      {s.kg != null ? (barKg ? ` (${show(s.kg)} ${u} total, ${plates(s.kg)})` : ` (${show(s.kg)} ${u})`) : ''}: busca {s.goalReps} reps en todas
+      las series. Última vez: {last}.
     </AppText>
   );
 }
@@ -883,6 +923,7 @@ const styles = StyleSheet.create({
   },
   input: { color: colors.text, fontSize: 22, fontWeight: '700', paddingVertical: 0, paddingHorizontal: 0 },
   fieldLabel: { fontSize: 11, lineHeight: 14, textTransform: 'uppercase', letterSpacing: 0.5, color: colors.textFaint },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   barChip: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

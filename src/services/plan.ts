@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { curlsAsTotal, migrateBarbellPlates, revertBarbellOutsidePresses } from './barbell';
+import { bicepsPoundsToKg, curlsAsTotal, getUnits, migrateBarbellPlates, revertBarbellOutsidePresses } from './barbell';
+import { LB_IN_KG, type WeightUnit } from '@/features/training/units';
 import type { Db } from '@/database/types';
 import { transaction } from '@/database/transaction';
 import { settingsRepo } from '@/database/repositories/settings';
@@ -84,10 +85,11 @@ export async function startFromTemplate(db: Db, profileId: string, templateId: s
     if (current) return current;
     const w = await workoutsRepo.start(db, profileId, templateId);
     const exercises = await templatesRepo.exercises(db, templateId);
+    const units = await getUnits(db, profileId);
     for (const e of exercises) {
       const last = await workoutsRepo.lastCompletedSets(db, profileId, e.exerciseId, w.id);
       const goal = firstNumber(e.target);
-      const sug = suggestionFor(e.exerciseId, e.target, last);
+      const sug = suggestionFor(e.exerciseId, e.target, last, units[e.exerciseId] ?? 'kg');
       for (let i = 0; i < e.sets; i++) {
         const prev = last[Math.min(i, last.length - 1)];
         // Doble progresión: si toca subir, todas las series arrancan con la carga nueva
@@ -106,16 +108,24 @@ export async function startFromTemplate(db: Db, profileId: string, templateId: s
 }
 
 /** Sugerencia de progresión de un ejercicio según su objetivo y las series de la última vez. */
-export function suggestionFor(exerciseId: string, target: string, last: WorkoutSet[]): Suggestion | null {
+export function suggestionFor(exerciseId: string, target: string, last: WorkoutSet[], unit: WeightUnit = 'kg'): Suggestion | null {
   const opt = findOption(exerciseId);
   const lib = getLibraryExercise(opt?.libraryId ?? exerciseId);
   if (!opt || lib?.measure === 'time') return null;
-  return suggestProgression({
+  const lb = unit === 'lb' && opt.ref.loadMode === 'external';
+  const sug = suggestProgression({
     target,
     loadMode: opt.ref.loadMode,
     lastSets: last,
-    step: loadStep(lib?.equipment ?? [], lib?.plateLoading === 'both-sides'),
+    // En libras, las mancuernas y barras fijas suben de a 5 lb
+    step: lb ? 5 * LB_IN_KG : loadStep(lib?.equipment ?? [], lib?.plateLoading === 'both-sides'),
   });
+  if (lb && sug?.kind === 'increase') {
+    // Al múltiplo de 2,5 lb más cercano, para que se vea como el número de la pesa
+    const toLb = Math.max(Math.round(sug.toKg / LB_IN_KG / 2.5) * 2.5, Math.round(sug.fromKg / LB_IN_KG / 2.5) * 2.5 + 2.5);
+    return { ...sug, toKg: Math.round(toLb * LB_IN_KG * 10000) / 10000 };
+  }
+  return sug;
 }
 
 /** Sugerencias para los ejercicios de una sesión con rutina (exerciseId → sugerencia y última vez). */
@@ -124,9 +134,10 @@ export async function sessionSuggestions(
   workout: Workout,
 ): Promise<Map<string, { suggestion: Suggestion; last: WorkoutSet[] }>> {
   const out = new Map<string, { suggestion: Suggestion; last: WorkoutSet[] }>();
+  const units = await getUnits(db, workout.profileId);
   for (const [exerciseId, t] of await sessionTargets(db, workout)) {
     const last = await workoutsRepo.lastCompletedSets(db, workout.profileId, exerciseId, workout.id);
-    const suggestion = suggestionFor(exerciseId, t.target, last);
+    const suggestion = suggestionFor(exerciseId, t.target, last, units[exerciseId] ?? 'kg');
     if (suggestion) out.set(exerciseId, { suggestion, last });
   }
   return out;
@@ -182,6 +193,7 @@ async function runPlanUpdates(db: Db, profileId: string): Promise<void> {
   await migrateBarbellPlates(db, profileId);
   await revertBarbellOutsidePresses(db, profileId);
   await curlsAsTotal(db, profileId);
+  await bicepsPoundsToKg(db, profileId);
 }
 
 const UPDATE_2026_11_20 = 'plan.update.2026-11-20';

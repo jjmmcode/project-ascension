@@ -143,3 +143,57 @@ export async function curlsAsTotal(db: Db, profileId: string): Promise<{ sets: n
     return result;
   });
 }
+
+// ─── Unidades por ejercicio (01-12-2026) ────────────────────────────────────
+
+const UNITS_KEY = 'units.byExercise';
+const unitsSchema = z.record(z.string(), z.enum(['kg', 'lb']));
+
+export async function getUnits(db: Db, profileId: string): Promise<Record<string, 'kg' | 'lb'>> {
+  return (await settingsRepo.get(db, profileId, UNITS_KEY, unitsSchema)) ?? {};
+}
+export async function setUnit(db: Db, profileId: string, exerciseId: string, unit: 'kg' | 'lb'): Promise<void> {
+  const all = await getUnits(db, profileId);
+  await settingsRepo.set(db, profileId, UNITS_KEY, unitsSchema, { ...all, [exerciseId]: unit });
+}
+
+const BICEPS_LB_KEY = 'update.2026-12-01c.bicepsLb';
+
+/** Ejercicios de bíceps con peso libre (mancuernas, barras): sin máquinas ni poleas. */
+export function isFreeWeightBiceps(exerciseId: string): boolean {
+  const lib = getLibraryExercise(libraryIdOf(exerciseId));
+  if (!lib || !lib.primary.includes('biceps')) return false;
+  return !lib.equipment.some((e) => e === 'machine' || e === 'cable' || e.includes('machine'));
+}
+
+/**
+ * 01-12-2026: el usuario anotaba en libras los ejercicios de bíceps con mancuernas y barras
+ * (no las máquinas: curl en máquina y predicador en máquina). Se convierten una vez a kg y esos
+ * ejercicios quedan en lb para seguir anotando igual.
+ */
+export async function bicepsPoundsToKg(db: Db, profileId: string): Promise<{ sets: number; exercises: string[] } | null> {
+  if (await settingsRepo.get(db, profileId, BICEPS_LB_KEY, migrationSchema)) return null;
+  return transaction(db, async (db) => {
+    const rows = await db.getAllAsync<{ id: string; exercise_id: string; weight_kg: number }>(
+      `SELECT s.id, s.exercise_id, s.weight_kg FROM workout_sets s
+       JOIN workouts w ON w.id = s.workout_id
+       JOIN exercises e ON e.id = s.exercise_id
+       WHERE w.profile_id = ? AND s.weight_kg IS NOT NULL AND e.load_mode = 'external'`,
+      [profileId],
+    );
+    const touched = new Set<string>();
+    let n = 0;
+    for (const r of rows) {
+      if (!isFreeWeightBiceps(r.exercise_id)) continue;
+      await db.runAsync('UPDATE workout_sets SET weight_kg = ? WHERE id = ?', [Math.round(r.weight_kg * 0.45359237 * 10000) / 10000, r.id]);
+      touched.add(r.exercise_id);
+      n++;
+    }
+    const units = await getUnits(db, profileId);
+    for (const id of touched) units[id] = 'lb';
+    await settingsRepo.set(db, profileId, UNITS_KEY, unitsSchema, units);
+    const result = { sets: n, exercises: [...touched] };
+    await settingsRepo.set(db, profileId, BICEPS_LB_KEY, migrationSchema, result);
+    return result;
+  });
+}
