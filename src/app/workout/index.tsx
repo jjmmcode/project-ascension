@@ -7,7 +7,8 @@ import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { playSound } from '@/features/sound/sound';
 import { barFor, exerciseUsesBar, getBarWeights, setBarWeight } from '@/services/barbell';
-import { BAR_OPTIONS, platesFromTotal, totalFromPlates } from '@/features/training/barbell';
+import { platesFromTotal, totalFromPlates } from '@/features/training/barbell';
+import { BarPicker } from '@/features/training/BarPicker';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { AppText, Button, Card, EmptyState, RankBadge, Screen, TextField, XPBar } from '@/components/ui';
 import { bodyMetricsRepo } from '@/database';
@@ -451,22 +452,8 @@ export default function WorkoutSessionScreen() {
   const elapsed = useElapsed(workout?.startedAt);
 
   const [barWeights, setBarWeights] = useState<Record<string, number>>({});
-  const chooseBar = (exerciseId: string, current: number | null) =>
-    Alert.alert(
-      '¿Cómo anotas el peso?',
-      current
-        ? `Ahora anotas los discos y se suma una barra de ${formatNumber(current)} kg.`
-        : 'Ahora anotas el peso total (barras fijas o con el peso ya incluido).',
-      [
-      ...BAR_OPTIONS.map((kg) => ({
-        text: kg === 0 ? 'Peso total (barra fija o incluida)' : `Discos + barra de ${kg} kg${kg === 20 ? ' (olímpica)' : kg === 15 ? ' (de mujer)' : ''}`,
-        onPress: () => {
-          if (profile) void setBarWeight(db, profile.id, exerciseId, kg).then(load);
-        },
-      })),
-      { text: 'Cancelar', style: 'cancel' as const },
-      ],
-    );
+  const [barPick, setBarPick] = useState<{ exerciseId: string; name: string } | null>(null);
+  const chooseBar = (exerciseId: string, name: string) => setBarPick({ exerciseId, name });
   const load = useCallback(async () => {
     if (!profile) return;
     const w = await workoutsRepo.getInProgress(db, profile.id);
@@ -718,7 +705,7 @@ export default function WorkoutSessionScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Cambiar el peso de la barra"
                 style={styles.barChip}
-                onPress={() => chooseBar(exerciseId, barFor(barWeights, exerciseId))}
+                onPress={() => chooseBar(exerciseId, list[0]!.exerciseName)}
               >
                 <Ionicons name="barbell-outline" size={16} color={colors.cyan} />
                 <AppText variant="caption" color={colors.text}>
@@ -764,6 +751,17 @@ export default function WorkoutSessionScreen() {
       <Button label="Descartar sesión" variant="danger" onPress={discard} />
       {rest ? <View style={{ height: 170 + insets.bottom }} /> : null}
     </Screen>
+    <BarPicker
+      visible={barPick != null}
+      exerciseName={barPick?.name ?? ''}
+      current={barPick ? barFor(barWeights, barPick.exerciseId) : null}
+      onClose={() => setBarPick(null)}
+      onPick={(kg) => {
+        const id = barPick?.exerciseId;
+        setBarPick(null);
+        if (profile && id) void setBarWeight(db, profile.id, id, kg).then(load);
+      }}
+    />
     {rest && !undo ? (
       <RestTimer
         endsAt={rest.endsAt}

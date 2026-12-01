@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { migrateBarbellPlates, revertBarbellOutsidePresses } from './barbell';
+import { curlsAsTotal, migrateBarbellPlates, revertBarbellOutsidePresses } from './barbell';
 import type { Db } from '@/database/types';
 import { transaction } from '@/database/transaction';
 import { settingsRepo } from '@/database/repositories/settings';
@@ -181,6 +181,7 @@ async function runPlanUpdates(db: Db, profileId: string): Promise<void> {
   await update20261120(db, profileId);
   await migrateBarbellPlates(db, profileId);
   await revertBarbellOutsidePresses(db, profileId);
+  await curlsAsTotal(db, profileId);
 }
 
 const UPDATE_2026_11_20 = 'plan.update.2026-11-20';

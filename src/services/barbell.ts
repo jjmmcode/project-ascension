@@ -105,3 +105,41 @@ export async function revertBarbellOutsidePresses(db: Db, profileId: string): Pr
     return result;
   });
 }
+
+/** Todos los curl con barra de la biblioteca (01-12-2026: el usuario los usa con barras fijas). */
+export const BARBELL_CURLS = [
+  'ek-0211', 'ek-0239', 'ek-0226', 'ek-0218', 'ek-0250', 'ek-0219', 'ek-0245',
+  'ek-0222', 'ek-0242', 'ek-0215', 'ek-0234', 'ek-0254',
+];
+const CURLS_KEY = 'update.2026-12-01b.curlsTotal';
+
+/**
+ * 01-12-2026 (b): los curl se anotan como peso total. Se quita cualquier barra elegida a mano en
+ * esos ejercicios y, en los que la corrección anterior saltó por tener ese ajuste, se restan los
+ * 20 kg sumados por error.
+ */
+export async function curlsAsTotal(db: Db, profileId: string): Promise<{ sets: number; exercises: string[] } | null> {
+  if (await settingsRepo.get(db, profileId, CURLS_KEY, migrationSchema)) return null;
+  const reverted = (await settingsRepo.get(db, profileId, REVERT_KEY, migrationSchema))?.exercises ?? [];
+  const weights = await getBarWeights(db, profileId);
+  return transaction(db, async (db) => {
+    const skipped = BARBELL_CURLS.filter((id) => weights[id] != null && !reverted.includes(id));
+    let n = 0;
+    for (const id of skipped) {
+      const rows = await db.getAllAsync<{ id: string; weight_kg: number }>(
+        `SELECT s.id, s.weight_kg FROM workout_sets s JOIN workouts w ON w.id = s.workout_id
+         WHERE w.profile_id = ? AND s.exercise_id = ? AND s.weight_kg IS NOT NULL`,
+        [profileId, id],
+      );
+      for (const r of rows) {
+        await db.runAsync('UPDATE workout_sets SET weight_kg = ? WHERE id = ?', [Math.max(0, r.weight_kg - DEFAULT_BAR_KG), r.id]);
+        n++;
+      }
+    }
+    const cleaned = Object.fromEntries(Object.entries(weights).filter(([id]) => !BARBELL_CURLS.includes(id)));
+    await settingsRepo.set(db, profileId, KEY, schema, cleaned);
+    const result = { sets: n, exercises: skipped };
+    await settingsRepo.set(db, profileId, CURLS_KEY, migrationSchema, result);
+    return result;
+  });
+}

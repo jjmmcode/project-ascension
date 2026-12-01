@@ -6,7 +6,8 @@ import { migrate, profilesRepo } from '@/database';
 import { workoutsRepo } from '@/database/repositories/workouts';
 import { templatesRepo } from '@/database/repositories/templates';
 import { ensureDefaultPlan, startFromTemplate } from '@/services/plan';
-import { barFor, exerciseUsesBar, getBarWeights, migrateBarbellPlates, revertBarbellOutsidePresses, setBarWeight } from '@/services/barbell';
+import { BARBELL_CURLS, barFor, curlsAsTotal, exerciseUsesBar, getBarWeights, migrateBarbellPlates, revertBarbellOutsidePresses, setBarWeight } from '@/services/barbell';
+import { getLibraryExercise } from '@/features/exercises/library';
 import { isBarLoaded, platesFromTotal, totalFromPlates } from '@/features/training/barbell';
 
 describe('barra', () => {
@@ -82,6 +83,29 @@ describe('barra', () => {
     expect((await workoutsRepo.listSets(db, w.id)).find((s) => s.exerciseId === 'ek-0042')!.weightKg).toBe(55);
     await setBarWeight(db, profileId, 'ek-0042', 15);
     expect(await getBarWeights(db, profileId)).toEqual({ 'ek-0042': 15 });
+    db.close();
+  });
+
+  it('01-12 (b): todos los curl pasan a peso total y se corrige el que tenía barra elegida a mano', async () => {
+    for (const id of BARBELL_CURLS) expect(getLibraryExercise(id)?.equipment).toContain('barbell');
+    const db = createTestDb();
+    await migrate(db);
+    const profileId = (await profilesRepo.create(db, { displayName: 'Test', heightCm: 175 })).id;
+    await ensureDefaultPlan(db, profileId); // marca las tres migraciones
+    await db.runAsync(`DELETE FROM settings WHERE key = 'update.2026-12-01b.curlsTotal'`, []);
+    const back = (await templatesRepo.list(db, profileId)).find((t) => t.name === 'Bíceps y espalda')!;
+    const w = await startFromTemplate(db, profileId, back.id);
+    const curl = (await workoutsRepo.listSets(db, w.id)).find((s) => s.exerciseId === 'ek-0211')!;
+    await workoutsRepo.updateSet(db, curl.id, { repetitions: 10, weightKg: 70, completed: true });
+    // El usuario eligió «barra de 10 kg» antes de la corrección: esa corrección lo saltó
+    await setBarWeight(db, profileId, 'ek-0211', 10);
+    await setBarWeight(db, profileId, 'ek-0042', 20);
+    const r = await curlsAsTotal(db, profileId);
+    expect(r).toEqual({ sets: 1, exercises: ['ek-0211'] });
+    expect((await workoutsRepo.listSets(db, w.id)).find((s) => s.id === curl.id)!.weightKg).toBe(50);
+    expect(await getBarWeights(db, profileId)).toEqual({ 'ek-0042': 20 });
+    expect(barFor(await getBarWeights(db, profileId), 'ek-0211')).toBeNull();
+    expect(await curlsAsTotal(db, profileId)).toBeNull();
     db.close();
   });
 });

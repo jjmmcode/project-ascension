@@ -4,7 +4,6 @@
  * La barra olímpica estándar pesa 20 kg; la de mujer, 15; las barras cortas o fijas, menos.
  */
 export const DEFAULT_BAR_KG = 20;
-export const BAR_OPTIONS = [20, 15, 10, 0] as const;
 
 export const isBarLoaded = (equipment: readonly string[] | undefined): boolean => !!equipment?.includes('barbell');
 
