@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { playSound } from '@/features/sound/sound';
-import { barFor, getBarWeights, setBarWeight } from '@/services/barbell';
+import { barFor, exerciseUsesBar, getBarWeights, setBarWeight } from '@/services/barbell';
 import { BAR_OPTIONS, platesFromTotal, totalFromPlates } from '@/features/training/barbell';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { AppText, Button, Card, EmptyState, RankBadge, Screen, TextField, XPBar } from '@/components/ui';
@@ -451,16 +451,22 @@ export default function WorkoutSessionScreen() {
   const elapsed = useElapsed(workout?.startedAt);
 
   const [barWeights, setBarWeights] = useState<Record<string, number>>({});
-  const chooseBar = (exerciseId: string, current: number) =>
-    Alert.alert('Peso de la barra', `Anota solo los discos: la app suma la barra. Ahora: ${formatNumber(current)} kg.`, [
+  const chooseBar = (exerciseId: string, current: number | null) =>
+    Alert.alert(
+      '¿Cómo anotas el peso?',
+      current
+        ? `Ahora anotas los discos y se suma una barra de ${formatNumber(current)} kg.`
+        : 'Ahora anotas el peso total (barras fijas o con el peso ya incluido).',
+      [
       ...BAR_OPTIONS.map((kg) => ({
-        text: kg === 0 ? 'Anotar el total (sin sumar barra)' : `${kg} kg${kg === 20 ? ' (olímpica)' : kg === 15 ? ' (de mujer)' : ' (barra corta)'}`,
+        text: kg === 0 ? 'Peso total (barra fija o incluida)' : `Discos + barra de ${kg} kg${kg === 20 ? ' (olímpica)' : kg === 15 ? ' (de mujer)' : ''}`,
         onPress: () => {
           if (profile) void setBarWeight(db, profile.id, exerciseId, kg).then(load);
         },
       })),
       { text: 'Cancelar', style: 'cancel' as const },
-    ]);
+      ],
+    );
   const load = useCallback(async () => {
     if (!profile) return;
     const w = await workoutsRepo.getInProgress(db, profile.id);
@@ -707,16 +713,16 @@ export default function WorkoutSessionScreen() {
                 {target.notes ? ` · ${target.notes}` : ''}
               </AppText>
             ) : null}
-            {barFor(barWeights, exerciseId) != null && list[0]!.loadMode === 'external' ? (
+            {exerciseUsesBar(exerciseId) && list[0]!.loadMode === 'external' ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Cambiar el peso de la barra"
                 style={styles.barChip}
-                onPress={() => chooseBar(exerciseId, barFor(barWeights, exerciseId)!)}
+                onPress={() => chooseBar(exerciseId, barFor(barWeights, exerciseId))}
               >
                 <Ionicons name="barbell-outline" size={16} color={colors.cyan} />
                 <AppText variant="caption" color={colors.text}>
-                  {barFor(barWeights, exerciseId) ? `Barra ${formatNumber(barFor(barWeights, exerciseId)!)} kg` : 'Sin sumar barra'} · cambiar
+                  {barFor(barWeights, exerciseId) ? `Discos + barra de ${formatNumber(barFor(barWeights, exerciseId)!)} kg` : 'Peso total (barra incluida)'} · cambiar
                 </AppText>
               </Pressable>
             ) : null}
@@ -800,7 +806,11 @@ function SuggestionLine({ data, barKg = null }: { data: { suggestion: Suggestion
   return (
     <AppText variant="caption" color={colors.textMuted}>
       {s.field === 'assistance' ? 'Misma' : 'Mismo'} {what}
-      {s.kg != null ? ` (${formatNumber(s.kg, 2)} kg${barKg ? ` total${plates(s.kg)}` : ''})` : ''}: busca {s.goalReps} reps en todas las series. Última vez: {last}.
+      {s.kg != null
+        ? barKg
+          ? ` (${formatNumber(s.kg, 2)} kg total, ${formatNumber(platesFromTotal(s.kg, barKg)!, 2)} de discos)`
+          : ` (${formatNumber(s.kg, 2)} kg)`
+        : ''}: busca {s.goalReps} reps en todas las series. Última vez: {last}.
     </AppText>
   );
 }
