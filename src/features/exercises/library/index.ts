@@ -216,6 +216,13 @@ const EXTRA: Array<{ record: EverkineticRecord; imagesFrom: string | null; image
     imagesFrom: '0033',
     imageNote: 'Ilustración de referencia: elevación frontal con mancuerna. Con disco lo sujetas con ambas manos por los lados (a las 3 y a las 9).',
   },
+  // Pedido por el usuario el 02-12-2026.
+  {
+    record: { ...core('9310', 'dumbbell-russian-twist', 'Dumbbell Russian Twist', ['obliques'], ['abdominals']), equipment: ['dumbbell'] },
+    imagesFrom: '0289',
+    imageNote:
+      'Ilustración de referencia: crunch cruzado. En el russian twist estás sentado con la espalda recta, sosteniendo una mancuerna con ambas manos, y giras el tronco de lado a lado.',
+  },
   // Pedido por el usuario el 23-11-2026.
   {
     record: { ...core('9309', 'cable-overhead-triceps-extension', 'Cable Overhead Triceps Extension', ['triceps brachii'], []), equipment: ['cable', 'rope'] },

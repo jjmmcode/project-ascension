@@ -951,6 +951,21 @@ export const ES: Record<string, SpanishText> = {
     ],
     tips: ["Sin balancear el tronco ni impulsarte con la cadera.", "No subas más allá de los hombros: el trapecio toma el trabajo."],
   },
+  '9310': {
+    name: "Russian twist con mancuerna",
+    summary: "Giros del tronco sentado con una mancuerna: trabaja los oblicuos y el abdomen.",
+    steps: [
+      "Siéntate en el suelo con las rodillas flexionadas y los talones apoyados. Sostén una mancuerna por los extremos con ambas manos frente al pecho.",
+      "Inclina el tronco hacia atrás unos 45° con la espalda recta (sin redondearla) y el abdomen firme.",
+      "Gira el tronco y los hombros hacia un lado llevando la mancuerna junto a la cadera, sin que la cadera se mueva.",
+      "Vuelve al centro controlando y gira al otro lado. Cada lado cuenta como una repetición.",
+    ],
+    tips: [
+      "Gira desde las costillas y los hombros, no desde la zona lumbar; el recorrido es corto.",
+      "Empieza con los pies apoyados: subirlos y redondear la espalda carga mucho los discos lumbares.",
+      "Si sientes molestia en la zona baja de la espalda, baja el peso o cámbialo por un Pallof press o una plancha lateral.",
+    ],
+  },
   '9309': {
     name: "Extensión de tríceps sobre la cabeza en polea",
     summary: "Trabaja el tríceps con el brazo por encima de la cabeza, donde la cabeza larga queda más estirada.",
