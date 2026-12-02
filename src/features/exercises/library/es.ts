@@ -951,6 +951,36 @@ export const ES: Record<string, SpanishText> = {
     ],
     tips: ["Sin balancear el tronco ni impulsarte con la cadera.", "No subas más allá de los hombros: el trapecio toma el trabajo."],
   },
+  '9311': {
+    name: "Plancha con arrastre (mancuerna o disco)",
+    summary: "Plancha alta en la que pasas un peso por debajo del cuerpo de lado a lado: core antirrotación.",
+    steps: [
+      "Ponte en plancha alta, con las manos bajo los hombros, los pies algo separados y el cuerpo en línea recta. Deja una mancuerna, pesa rusa o disco junto a una mano.",
+      "Sin girar la cadera ni los hombros, cruza la mano contraria por debajo del cuerpo, toma el peso y arrástralo hasta el otro lado.",
+      "Apoya otra vez la mano y repite con la otra mano, devolviendo el peso al lado inicial.",
+      "Sigue alternando durante el tiempo de la serie.",
+    ],
+    tips: [
+      "La cadera no debe girar ni subir: si se mueve, separa más los pies o usa menos peso.",
+      "Anota el tiempo y el peso que arrastras (en kg o lb).",
+      "Variante más fácil: apoya las rodillas o hazla en cuadrupedia con las rodillas apenas sobre el suelo.",
+    ],
+  },
+  '9312': {
+    name: "Elevación de rodillas en fondos (abdominales en paralelas)",
+    summary: "Suspendido en la estación de fondos, subes las rodillas hacia el pecho: abdomen y flexores de cadera.",
+    steps: [
+      "Súbete a la estación de fondos o silla romana: apoya los antebrazos en los cojines (o sostente con los brazos estirados) y la espalda contra el respaldo si lo hay.",
+      "Deja las piernas colgando, con los hombros abajo y lejos de las orejas.",
+      "Sube las rodillas hacia el pecho hasta que pasen la altura de la cadera, redondeando un poco la pelvis hacia arriba al final.",
+      "Baja controlando, sin balancearte, hasta estirar casi del todo las piernas.",
+    ],
+    tips: [
+      "El trabajo del abdomen está en el final: llevar la pelvis hacia arriba, no solo levantar las piernas.",
+      "Sin impulso: si te balanceas, haz una pausa abajo antes de cada repetición.",
+      "Para más dificultad, sujeta una mancuerna entre los pies y anota su peso.",
+    ],
+  },
   '9310': {
     name: "Russian twist con mancuerna",
     summary: "Giros del tronco sentado con una mancuerna: trabaja los oblicuos y el abdomen.",

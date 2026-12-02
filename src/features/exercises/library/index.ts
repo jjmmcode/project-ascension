@@ -134,7 +134,7 @@ const core = (id: string, slug: string, title: string, primary: string[], second
 });
 
 /** Ejercicios que se registran por tiempo (segundos) en vez de repeticiones. */
-const TIME_IDS = new Set(['0113', '9304']);
+const TIME_IDS = new Set(['0113', '9304', '9311']);
 
 const EXTRA: Array<{ record: EverkineticRecord; imagesFrom: string | null; imageNote: string; loadMode?: LoadMode }> = [
   {
@@ -216,7 +216,19 @@ const EXTRA: Array<{ record: EverkineticRecord; imagesFrom: string | null; image
     imagesFrom: '0033',
     imageNote: 'Ilustración de referencia: elevación frontal con mancuerna. Con disco lo sujetas con ambas manos por los lados (a las 3 y a las 9).',
   },
-  // Pedido por el usuario el 02-12-2026.
+  // Pedidos por el usuario el 02-12-2026.
+  {
+    record: { ...core('9311', 'plank-pull-through', 'Plank Pull-Through', ['abdominals'], ['obliques', 'deltoid', 'glutaeus maximus']), equipment: ['dumbbell'] },
+    imagesFrom: '0113',
+    imageNote:
+      'Ilustración de referencia: plancha lateral. En la plancha con arrastre estás en plancha alta (brazos estirados) con una mancuerna, pesa rusa o disco a un lado, y la pasas por debajo del cuerpo de un lado al otro.',
+  },
+  {
+    record: { ...core('9312', 'vertical-knee-raise', 'Vertical Knee Raise (Dip Station)', ['abdominals'], ['obliques']), equipment: ['parallel bars'] },
+    imagesFrom: '0021',
+    imageNote:
+      'Ilustración de referencia: elevación de piernas en banco plano. En la estación de fondos quedas suspendido, apoyado en los antebrazos o con los brazos estirados, y subes las rodillas hacia el pecho.',
+  },
   {
     record: { ...core('9310', 'dumbbell-russian-twist', 'Dumbbell Russian Twist', ['obliques'], ['abdominals']), equipment: ['dumbbell'] },
     imagesFrom: '0289',

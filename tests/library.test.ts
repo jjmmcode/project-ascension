@@ -10,8 +10,8 @@ import { FEATURED_IDS } from '@/features/training/exerciseOptions';
 
 describe('biblioteca Everkinetic', () => {
   it('cada ejercicio tiene dos imágenes, nombre y al menos un músculo principal', () => {
-    // + jalón agarre abierto, dominadas asistidas 6 de core/antebrazo, press en máquina, elevación frontal con disco extensión de tríceps en polea y russian twist (ilustración de referencia o sin dibujo)
-    expect(LIBRARY.length).toBe(EVERKINETIC.length + 12);
+    // + jalón agarre abierto, dominadas asistidas 6 de core/antebrazo, press en máquina, elevación frontal con disco extensión de tríceps en polea , russian twist, plancha con arrastre y elevación de rodillas en fondos (ilustración de referencia o sin dibujo)
+    expect(LIBRARY.length).toBe(EVERKINETIC.length + 14);
     for (const e of LIBRARY) {
       if (e.images) expect(e.images).toHaveLength(2);
       else expect(e.imageNote).toBeTruthy();
