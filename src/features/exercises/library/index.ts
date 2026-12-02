@@ -218,6 +218,18 @@ const EXTRA: Array<{ record: EverkineticRecord; imagesFrom: string | null; image
   },
   // Pedidos por el usuario el 02-12-2026.
   {
+    record: { ...core('9314', 'ab-crunch-machine-overhead', 'Ab Crunch Machine (overhead handles)', ['abdominals'], ['obliques']), equipment: ['machine'] },
+    imagesFrom: '0288',
+    imageNote:
+      'Ilustración de referencia: crunch sentado en polea. En esta máquina (tipo Hoist RS-2601) te sientas con los pies bajo los rodillos y tomas las manijas por encima de la cabeza.',
+  },
+  {
+    record: { ...core('9315', 'ab-coaster', 'Ab Coaster (kneeling knee tuck)', ['abdominals'], ['obliques']), equipment: ['machine'] },
+    imagesFrom: '0021',
+    imageNote:
+      'Ilustración de referencia: elevación de piernas en banco. En la ab coaster vas de rodillas sobre un asiento que se desliza por un riel curvo y lo subes llevando las rodillas al pecho.',
+  },
+  {
     record: { ...core('9313', 'ab-crunch-machine', 'Ab Crunch Machine (seated)', ['abdominals'], ['obliques']), equipment: ['machine'] },
     imagesFrom: '0288',
     imageNote:

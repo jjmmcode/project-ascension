@@ -951,6 +951,35 @@ export const ES: Record<string, SpanishText> = {
     ],
     tips: ["Sin balancear el tronco ni impulsarte con la cadera.", "No subas más allá de los hombros: el trapecio toma el trabajo."],
   },
+  '9314': {
+    name: "Crunch abdominal en máquina con agarre arriba",
+    summary: "Crunch sentado en máquina de placas tomando las manijas sobre la cabeza: el abdomen enrolla el tronco hacia las rodillas.",
+    steps: [
+      "Ajusta el asiento para que las manijas queden a la altura de la cabeza. Siéntate con la espalda contra el respaldo y engancha los pies bajo los rodillos.",
+      "Toma las manijas por encima de la cabeza con los codos doblados y apuntando hacia adelante.",
+      "Contrae el abdomen y enrolla el tronco hacia abajo, acercando el pecho a las rodillas.",
+      "Vuelve despacio hasta estirar el tronco, sin dejar caer las placas.",
+    ],
+    tips: [
+      "Los brazos solo sujetan: no tires con ellos ni con los hombros.",
+      "Exhala al bajar y piensa en acercar las costillas a la pelvis, no en doblarte por la cadera.",
+      "Anota el peso que marca la columna de placas (en kg o lb).",
+    ],
+  },
+  '9315': {
+    name: "Ab coaster (rodillas al pecho en riel)",
+    summary: "De rodillas sobre un asiento que se desliza por un riel curvo, llevas las rodillas al pecho: abdomen, sobre todo la parte baja.",
+    steps: [
+      "Arrodíllate en el asiento con los antebrazos o las manos en las manijas y los brazos casi estirados.",
+      "Con el abdomen firme, sube el asiento por el riel llevando las rodillas hacia el pecho y redondeando un poco la parte baja de la espalda.",
+      "Haz una pausa breve arriba y baja controlando hasta el inicio, sin golpear el tope.",
+      "Para los oblicuos, gira el asiento hacia un lado (si la máquina lo permite) y alterna.",
+    ],
+    tips: [
+      "El impulso no vale: si el asiento sube solo por el envión, frena y baja más lento.",
+      "Si la máquina admite discos, anota el peso; si no, deja el peso en blanco y cuenta repeticiones.",
+    ],
+  },
   '9313': {
     name: "Crunch abdominal en máquina (sentado)",
     summary: "Crunch sentado en máquina de placas con la pelvis fija: aísla el abdomen y deja fuera a los flexores de cadera y los brazos.",
