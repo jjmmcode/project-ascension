@@ -951,6 +951,22 @@ export const ES: Record<string, SpanishText> = {
     ],
     tips: ["Sin balancear el tronco ni impulsarte con la cadera.", "No subas más allá de los hombros: el trapecio toma el trabajo."],
   },
+  '9313': {
+    name: "Crunch abdominal en máquina (sentado)",
+    summary: "Crunch sentado en máquina de placas con la pelvis fija: aísla el abdomen y deja fuera a los flexores de cadera y los brazos.",
+    steps: [
+      "Ajusta el asiento y el rodillo de los pies: siéntate con la espalda apoyada en el respaldo, los pies bajo el rodillo y la pelvis firme contra el asiento.",
+      "Toma las manijas junto al pecho; los brazos solo acompañan, no empujan.",
+      "Contrae el abdomen y enrolla el tronco hacia adelante y abajo, acercando las costillas a la pelvis.",
+      "Vuelve despacio hasta la posición inicial con la espalda apoyada, sin soltar la tensión ni dejar caer las placas.",
+    ],
+    tips: [
+      "El movimiento sale del abdomen: si tiras con los brazos o empujas con las piernas, baja el peso.",
+      "Para los oblicuos, suelta una manija y gira un poco el tronco hacia el lado contrario mientras haces el crunch.",
+      "Con los pies bajo el asiento (en vez de en el rodillo) el ejercicio se vuelve más exigente.",
+      "Anota el peso que marca la columna de placas (en kg o lb).",
+    ],
+  },
   '9311': {
     name: "Plancha con arrastre (mancuerna o disco)",
     summary: "Plancha alta en la que pasas un peso por debajo del cuerpo de lado a lado: core antirrotación.",

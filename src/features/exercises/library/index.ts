@@ -218,6 +218,12 @@ const EXTRA: Array<{ record: EverkineticRecord; imagesFrom: string | null; image
   },
   // Pedidos por el usuario el 02-12-2026.
   {
+    record: { ...core('9313', 'ab-crunch-machine', 'Ab Crunch Machine (seated)', ['abdominals'], ['obliques']), equipment: ['machine'] },
+    imagesFrom: '0288',
+    imageNote:
+      'Ilustración de referencia: crunch sentado en polea. En la máquina (tipo Cybex Eagle Abdominal) estás sentado con la pelvis fija, los pies bajo el rodillo y las manijas junto al pecho.',
+  },
+  {
     record: { ...core('9311', 'plank-pull-through', 'Plank Pull-Through', ['abdominals'], ['obliques', 'deltoid', 'glutaeus maximus']), equipment: ['dumbbell'] },
     imagesFrom: '0113',
     imageNote:
