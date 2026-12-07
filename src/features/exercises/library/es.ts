@@ -332,6 +332,37 @@ export const ES: Record<string, SpanishText> = {
   '0094': { name: 'Remo vertical con banda elástica' },
   '0095': { name: 'Jalón al pecho con agarre supino (variante)' },
   '0096': { name: 'Jalón al pecho con agarre en V' },
+  '9317': {
+    name: 'Hand grip ajustable',
+    summary: 'Apretar el hand grip de resorte: fuerza de agarre y flexores de los dedos (cara interna del antebrazo).',
+    steps: [
+      'Ajusta la resistencia en la ruedita del hand grip. Empieza con una con la que llegues a 10–15 apretones limpios.',
+      'Toma el mango con la palma y los dedos, con la muñeca recta o un poco extendida.',
+      'Aprieta hasta que los mangos se toquen (o lo más cerca posible) y sostén 1 segundo.',
+      'Abre despacio, controlando el resorte. Haz todas las repeticiones con una mano y luego con la otra.',
+    ],
+    tips: [
+      'Anota en el peso la resistencia que marca el aparato (10–60 kg) y las repeticiones por mano.',
+      'Cuando hagas 15 limpias en todas las series, sube un poco la resistencia.',
+      'Esos kilos son la tensión del resorte: no se comparan con pesas, por eso no cuentan para el rank de fuerza.',
+      'Combínalo siempre con la extensión de dedos con banda para no desbalancear la mano.',
+    ],
+  },
+  '9318': {
+    name: 'Extensión de dedos con banda',
+    summary: 'Abrir los dedos contra una banda elástica: trabaja los extensores y equilibra el trabajo de agarre.',
+    steps: [
+      'Pon la banda (o el ejercitador de dedos) alrededor de los cinco dedos, a la altura de la segunda falange.',
+      'Junta las puntas de los dedos y el pulgar.',
+      'Abre la mano lo más que puedas contra la banda, separando los dedos, y sostén 1 segundo.',
+      'Vuelve despacio. Haz todas las repeticiones con una mano y luego con la otra.',
+    ],
+    tips: [
+      'Repeticiones altas (15–25 por mano); no necesitas anotar peso.',
+      'Si te sobra, usa dos vueltas de banda o una más dura.',
+      'Ideal al terminar el hand grip o al final del día de antebrazo.',
+    ],
+  },
   '9316': {
     name: 'Fondos asistidos (máquina)',
     summary: 'Fondos con una máquina que descuenta parte de tu peso. Más asistencia = más fácil. Tu progreso es ir bajando la asistencia.',

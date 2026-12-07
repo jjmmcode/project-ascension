@@ -200,3 +200,22 @@ describe('ajuste del 20-11-2026: el jueves vuelve a Hombro y antebrazo', () => {
     expect((await templatesRepo.schedule(db, profileId))[3]!.templateId).toBeNull();
   });
 });
+
+describe('kit de agarre (07-12-2026)', () => {
+  it('agrega hand grip y extensión de dedos al jueves una sola vez', async () => {
+    const { createTestDb } = jest.requireActual('./helpers/nodeDb');
+    const { migrate, profilesRepo } = jest.requireActual('@/database');
+    const { templatesRepo } = jest.requireActual('@/database/repositories/templates');
+    const { ensureDefaultPlan } = jest.requireActual('@/services/plan');
+    const db = createTestDb();
+    await migrate(db);
+    const profileId = (await profilesRepo.create(db, { displayName: 'Test', heightCm: 175 })).id;
+    await ensureDefaultPlan(db, profileId);
+    await ensureDefaultPlan(db, profileId);
+    const thu = (await templatesRepo.schedule(db, profileId)).find((d: { weekday: number }) => d.weekday === 4)!;
+    const ids = (await templatesRepo.exercises(db, thu.templateId)).map((e: { exerciseId: string }) => e.exerciseId);
+    expect(ids.filter((id: string) => id === 'ek-9317')).toHaveLength(1);
+    expect(ids.filter((id: string) => id === 'ek-9318')).toHaveLength(1);
+    db.close();
+  });
+});

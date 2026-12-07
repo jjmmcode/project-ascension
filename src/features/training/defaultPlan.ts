@@ -79,6 +79,8 @@ export const DEFAULT_TEMPLATES: PlanTemplate[] = [
       { exerciseId: 'ek-0005', sets: 4, target: '12', notes: 'Opcional' },
       { exerciseId: 'ek-0257', sets: 4, target: '15' },
       { exerciseId: 'ek-9306', sets: 4, target: '20' },
+      { exerciseId: 'ek-9317', sets: 3, target: '10–15', notes: 'Por mano' },
+      { exerciseId: 'ek-9318', sets: 2, target: '15–25', notes: 'Por mano' },
     ],
   },
   {

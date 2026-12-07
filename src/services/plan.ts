@@ -192,6 +192,7 @@ const pendingUpdates = new Map<string, Promise<void>>();
 async function runPlanUpdates(db: Db, profileId: string): Promise<void> {
   await update20261119(db, profileId);
   await update20261120(db, profileId);
+  await update20261207(db, profileId);
   await migrateBarbellPlates(db, profileId);
   await revertBarbellOutsidePresses(db, profileId);
   await curlsAsTotal(db, profileId);
@@ -199,6 +200,27 @@ async function runPlanUpdates(db: Db, profileId: string): Promise<void> {
 }
 
 const UPDATE_2026_11_20 = 'plan.update.2026-11-20';
+const UPDATE_2026_12_07 = 'plan.update.2026-12-07.grip';
+
+/** 07-12-2026: el usuario agrega su kit de agarre al jueves (hand grip + extensión de dedos con banda). */
+async function update20261207(db: Db, profileId: string): Promise<void> {
+  if (await settingsRepo.get(db, profileId, UPDATE_2026_12_07, z.boolean())) return;
+  await transaction(db, async (db) => {
+    const thursday = (await templatesRepo.schedule(db, profileId)).find((d) => d.weekday === 4);
+    if (thursday?.templateId) {
+      const have = new Set((await templatesRepo.exercises(db, thursday.templateId)).map((e) => e.exerciseId));
+      for (const e of [
+        { exerciseId: 'ek-9317', sets: 3, target: '10–15', notes: 'Por mano' },
+        { exerciseId: 'ek-9318', sets: 2, target: '15–25', notes: 'Por mano' },
+      ]) {
+        if (have.has(e.exerciseId)) continue;
+        await ensureExercise(db, findOption(e.exerciseId)!.ref);
+        await templatesRepo.addExercise(db, thursday.templateId, e.exerciseId, { sets: e.sets, target: e.target, notes: e.notes });
+      }
+    }
+    await settingsRepo.set(db, profileId, UPDATE_2026_12_07, z.boolean(), true);
+  });
+}
 
 /**
  * 20-11-2026: el jueves apareció como descanso, pero el plan del usuario es fijo:

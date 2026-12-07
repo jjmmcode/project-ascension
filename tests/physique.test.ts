@@ -41,8 +41,8 @@ describe('puntuación y ranks', () => {
   it('todos los ejercicios del plan tienen estándar salvo la máquina de palanca', () => {
     const ids = DEFAULT_TEMPLATES.flatMap((t) => t.exercises.map((e) => e.exerciseId));
     const missing = ids.filter((id) => !standardFor(id));
-    // Core sin carga ni tiempo (curl-up, bird-dog, dead bug, puente) no tienen tabla.
-    expect(missing.sort()).toEqual(['ek-9301', 'ek-9302', 'ek-9303', 'ek-9305']);
+    // Core sin carga ni tiempo (curl-up, bird-dog, dead bug, puente) y el kit de agarre (resorte y banda) no tienen tabla.
+    expect(missing.sort()).toEqual(['ek-9301', 'ek-9302', 'ek-9303', 'ek-9305', 'ek-9317', 'ek-9318']);
     expect(standardFor('ek-9307')).toBeNull();
     for (const s of Object.values(STANDARDS)) {
       const t = s.type === 'time' ? s.seconds : s.ratios;

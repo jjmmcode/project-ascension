@@ -91,7 +91,7 @@ export const EQUIPMENT_LABEL: Record<string, string> = {
 export const DEFAULT_MY_EQUIPMENT = new Set([
   'body', 'bar', 'pull-up bar', 'wide bar', 'v-bar', 'parallel bars', 'dumbbell', 'dumbbells',
   'bench', 'flat bench', 'bench: incline', 'bench: decline', 'cable', 'towel', 'weight', 'machine',
-  'barbell', 'weight plate', 'rope',
+  'barbell', 'weight plate', 'rope', 'hand gripper', 'resistance band',
 ]);
 
 /**
@@ -215,6 +215,17 @@ const EXTRA: Array<{ record: EverkineticRecord; imagesFrom: string | null; image
     record: { ...core('9308', 'plate-front-raise', 'Plate Front Raise', ['deltoid'], ['pectoralis major']), equipment: ['weight plate'] },
     imagesFrom: '0033',
     imageNote: 'Ilustración de referencia: elevación frontal con mancuerna. Con disco lo sujetas con ambas manos por los lados (a las 3 y a las 9).',
+  },
+  // Kit de agarre del usuario (07-12-2026).
+  {
+    record: { ...core('9317', 'adjustable-hand-gripper', 'Adjustable Hand Gripper', ['forearm'], []), equipment: ['hand gripper'] },
+    imagesFrom: null,
+    imageNote: 'Sin ilustración en la biblioteca: guíate por los pasos y el mapa muscular.',
+  },
+  {
+    record: { ...core('9318', 'finger-extension-band', 'Finger Extension (Band)', ['forearm'], []), equipment: ['resistance band'] },
+    imagesFrom: null,
+    imageNote: 'Sin ilustración en la biblioteca: guíate por los pasos y el mapa muscular.',
   },
   // Pedido por el usuario el 07-12-2026.
   {
