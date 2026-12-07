@@ -165,6 +165,19 @@ export const templatesRepo = {
     await db.runAsync('DELETE FROM workout_template_exercises WHERE id = ?', [rowId]);
   },
 
+  /** Guarda el orden completo de los ejercicios de una rutina (ids de fila de arriba a abajo). */
+  async setOrder(db: Db, templateId: string, rowIds: string[]): Promise<void> {
+    await transaction(db, async (db) => {
+      // Primero posiciones temporales negativas para no chocar con UNIQUE (template_id, position).
+      for (const [i, id] of rowIds.entries()) {
+        await db.runAsync('UPDATE workout_template_exercises SET position = ? WHERE id = ? AND template_id = ?', [-(i + 1), id, templateId]);
+      }
+      for (const [i, id] of rowIds.entries()) {
+        await db.runAsync('UPDATE workout_template_exercises SET position = ? WHERE id = ? AND template_id = ?', [i + 1, id, templateId]);
+      }
+    });
+  },
+
   /** Sube o baja un ejercicio intercambiando su posición con el vecino. */
   async move(db: Db, rowId: string, direction: -1 | 1): Promise<void> {
     await transaction(db, async (db) => {

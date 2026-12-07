@@ -91,7 +91,7 @@ export const EQUIPMENT_LABEL: Record<string, string> = {
 export const DEFAULT_MY_EQUIPMENT = new Set([
   'body', 'bar', 'pull-up bar', 'wide bar', 'v-bar', 'parallel bars', 'dumbbell', 'dumbbells',
   'bench', 'flat bench', 'bench: incline', 'bench: decline', 'cable', 'towel', 'weight', 'machine',
-  'barbell', 'weight plate',
+  'barbell', 'weight plate', 'rope',
 ]);
 
 /**

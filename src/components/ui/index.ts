@@ -10,3 +10,4 @@ export { XPBar } from './XPBar';
 export { ChoiceChips } from './ChoiceChips';
 export { DataStatusBadge } from './DataStatusBadge';
 export { TextField } from './TextField';
+export { ReorderModal, moveItem, type ReorderItem } from './ReorderModal';

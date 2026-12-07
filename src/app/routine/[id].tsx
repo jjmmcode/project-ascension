@@ -4,7 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { AppText, Button, Card, EmptyState, Screen, TextField } from '@/components/ui';
+import { AppText, Button, Card, EmptyState, ReorderModal, Screen, TextField } from '@/components/ui';
 import { templatesRepo, type Template, type TemplateExercise } from '@/database/repositories/templates';
 import { findOption } from '@/features/training/exerciseOptions';
 import { WEEKDAY_LABEL } from '@/features/training/defaultPlan';
@@ -140,6 +140,7 @@ export default function RoutineScreen() {
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [reordering, setReordering] = useState(false);
   const [starting, setStarting] = useState(false);
 
   const load = useCallback(async () => {
@@ -217,6 +218,17 @@ export default function RoutineScreen() {
   const isCardio = template.kind === 'cardio';
 
   return (
+    <>
+    <ReorderModal
+      visible={reordering}
+      title={`Ordenar: ${template.name}`}
+      items={items.map((e) => ({ key: e.id, label: e.exerciseName, sub: `${e.sets} × ${e.target}` }))}
+      onClose={() => setReordering(false)}
+      onSave={(keys) => {
+        setReordering(false);
+        void templatesRepo.setOrder(db, template.id, keys).then(load);
+      }}
+    />
     <Screen
       title={template.name}
       subtitle={days.length ? days.map((d) => WEEKDAY_LABEL[d]).join(' · ') : 'Sin día asignado'}
@@ -248,6 +260,9 @@ export default function RoutineScreen() {
 
       {!isCardio ? (
         <Card title="Ejercicios" accent={colors.primary}>
+          {items.length > 1 ? (
+            <Button label="Ordenar (arrastrar)" icon="reorder-three" variant="secondary" onPress={() => setReordering(true)} />
+          ) : null}
           {items.length === 0 ? (
             <AppText variant="caption">Aún no hay ejercicios. Añade el primero.</AppText>
           ) : (
@@ -278,6 +293,7 @@ export default function RoutineScreen() {
         <Button label="Borrar rutina" icon="trash-outline" variant="danger" onPress={remove} />
       </Card>
     </Screen>
+    </>
   );
 }
 

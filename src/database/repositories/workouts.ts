@@ -175,11 +175,20 @@ export const workoutsRepo = {
   },
 
   async listSets(db: Db, workoutId: string): Promise<WorkoutSet[]> {
-    const rows = await db.getAllAsync<SetRow>(`${SET_SELECT} WHERE s.workout_id = ? ORDER BY s.rowid ASC`, [workoutId]);
+    const rows = await db.getAllAsync<SetRow>(`${SET_SELECT} WHERE s.workout_id = ? ORDER BY COALESCE(s.exercise_position, 1000000) ASC, s.rowid ASC`, [workoutId]);
     return rows.map(mapS);
   },
 
   /** Añade una serie al ejercicio, copiando los valores de la anterior si existe. */
+  /** Guarda el orden de los ejercicios de una sesión (lista de exerciseId de arriba a abajo). */
+  async setExerciseOrder(db: Db, workoutId: string, exerciseIds: string[]): Promise<void> {
+    await transaction(db, async (db) => {
+      for (const [i, id] of exerciseIds.entries()) {
+        await db.runAsync('UPDATE workout_sets SET exercise_position = ? WHERE workout_id = ? AND exercise_id = ?', [i, workoutId, id]);
+      }
+    });
+  },
+
   async addSet(db: Db, workoutId: string, exerciseId: string, values?: Partial<SetInput>): Promise<WorkoutSet> {
     return transaction(db, async (db) => {
       const prev = await db.getFirstAsync<SetRow>(
@@ -197,12 +206,13 @@ export const workoutsRepo = {
       });
       const id = newId();
       await db.runAsync(
-        `INSERT INTO workout_sets (id, workout_id, exercise_id, set_number, repetitions, weight_kg, assistance_kg, bodyweight_kg, duration_seconds, rpe, completed, planned_exercise_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO workout_sets (id, workout_id, exercise_id, set_number, repetitions, weight_kg, assistance_kg, bodyweight_kg, duration_seconds, rpe, completed, planned_exercise_id, exercise_position)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id, workoutId, exerciseId, (prev?.set_number ?? 0) + 1,
           v.repetitions, v.weightKg, v.assistanceKg, v.bodyweightKg, v.durationSeconds, v.rpe, v.completed ? 1 : 0,
           prev?.planned_exercise_id ?? null,
+          (prev as { exercise_position?: number | null } | null)?.exercise_position ?? null,
         ],
       );
       const row = await db.getFirstAsync<SetRow>(`${SET_SELECT} WHERE s.id = ?`, [id]);

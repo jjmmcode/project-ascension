@@ -143,8 +143,16 @@ describe('carga efectiva y dominadas asistidas', () => {
     const mk = async (startedAt: string) => {
       const w = await workoutsRepo.start(fresh, pid);
       await fresh.runAsync('UPDATE workouts SET started_at = ? WHERE id = ?', [startedAt, w.id]);
-      const d = await workoutsRepo.addSet(fresh, w.id, dips.id, { repetitions: 10, weightKg: 30, bodyweightKg: 86.6 });
-      const c = await workoutsRepo.addSet(fresh, w.id, curl.id, { repetitions: 10, weightKg: 20 });
+      // Inserción directa: el esquema de este punto es anterior a la v9 (orden de ejercicios)
+      const ins = async (id: string, ex: string, kg: number, bw: number | null) =>
+        fresh.runAsync(
+          `INSERT INTO workout_sets (id, workout_id, exercise_id, set_number, repetitions, weight_kg, bodyweight_kg, completed) VALUES (?, ?, ?, 1, 10, ?, ?, 1)`,
+          [id, w.id, ex, kg, bw],
+        );
+      const d = { id: `${w.id}-d` };
+      const c = { id: `${w.id}-c` };
+      await ins(d.id, dips.id, 30, 86.6);
+      await ins(c.id, curl.id, 20, null);
       await fresh.runAsync("UPDATE workouts SET status = 'completed' WHERE id = ?", [w.id]);
       return { d: d.id, c: c.id };
     };

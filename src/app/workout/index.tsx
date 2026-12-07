@@ -11,7 +11,7 @@ import { platesFromTotal, totalFromPlates } from '@/features/training/barbell';
 import { BarPicker } from '@/features/training/BarPicker';
 import { fromUnit, suggestionInUnit, toUnit, type WeightUnit } from '@/features/training/units';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
-import { AppText, Button, Card, EmptyState, RankBadge, Screen, TextField, XPBar } from '@/components/ui';
+import { AppText, Button, Card, ReorderModal, EmptyState, RankBadge, Screen, TextField, XPBar } from '@/components/ui';
 import { bodyMetricsRepo } from '@/database';
 import { effectiveLoadKg, setLoadMode, usableBodyweight, validateAssistance, type LoadMode } from '@/features/training/load';
 import { workoutsRepo, type Workout, type WorkoutSet } from '@/database/repositories/workouts';
@@ -514,6 +514,16 @@ export default function WorkoutSessionScreen() {
     for (const s of sets) map.set(s.exerciseId, [...(map.get(s.exerciseId) ?? []), s]);
     return [...map.entries()];
   }, [sets]);
+  const [reordering, setReordering] = useState(false);
+  const reorderItems = useMemo(
+    () =>
+      groups.map(([id, list]) => ({
+        key: id,
+        label: list[0]!.exerciseName,
+        sub: `${list.filter((x) => x.completed).length}/${list.length} series hechas`,
+      })),
+    [groups],
+  );
   const doneCount = sets.filter((s) => s.completed).length;
   const needsBodyweight = bodyweight == null && sets.some((s) => s.loadMode !== 'external' && s.bodyweightKg == null);
 
@@ -683,6 +693,9 @@ export default function WorkoutSessionScreen() {
           instante. Deja 1–3 repeticiones en reserva. Para borrar una serie, deslízala a la
           izquierda o toca su número. La papelera quita el ejercicio completo.
         </AppText>
+        {groups.length > 1 ? (
+          <Button label="Ordenar ejercicios" icon="reorder-three" variant="secondary" onPress={() => setReordering(true)} />
+        ) : null}
       </Card>
 
       {needsBodyweight ? (
@@ -812,6 +825,16 @@ export default function WorkoutSessionScreen() {
       <Button label="Descartar sesión" variant="danger" onPress={discard} />
       {rest ? <View style={{ height: 170 + insets.bottom }} /> : null}
     </Screen>
+    <ReorderModal
+      visible={reordering}
+      title="Ordenar ejercicios"
+      items={reorderItems}
+      onClose={() => setReordering(false)}
+      onSave={(keys) => {
+        setReordering(false);
+        if (workout) void workoutsRepo.setExerciseOrder(db, workout.id, keys).then(load);
+      }}
+    />
     <BarPicker
       visible={barPick != null}
       exerciseName={barPick?.name ?? ''}
