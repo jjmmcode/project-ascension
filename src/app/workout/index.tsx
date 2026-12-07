@@ -13,7 +13,7 @@ import { fromUnit, suggestionInUnit, toUnit, type WeightUnit } from '@/features/
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { AppText, Button, Card, EmptyState, RankBadge, Screen, TextField, XPBar } from '@/components/ui';
 import { bodyMetricsRepo } from '@/database';
-import { effectiveLoadKg, usableBodyweight, validateAssistance, type LoadMode } from '@/features/training/load';
+import { effectiveLoadKg, setLoadMode, usableBodyweight, validateAssistance, type LoadMode } from '@/features/training/load';
 import { workoutsRepo, type Workout, type WorkoutSet } from '@/database/repositories/workouts';
 import { findOption } from '@/features/training/exerciseOptions';
 import { getLibraryExercise } from '@/features/exercises/library';
@@ -68,7 +68,9 @@ interface SetRowProps {
 
 function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = null, unit: unitProp = 'kg' }: SetRowProps) {
   const db = useSQLiteContext();
-  const mode = set.loadMode;
+  // Dominadas y fondos: cada serie puede ir con lastre (+) o con asistencia (−).
+  const canSwitch = set.loadMode === 'bodyweight';
+  const [mode, setMode] = useState<LoadMode>(setLoadMode(set.loadMode, set));
   const bar = mode === 'external' ? barKg : null;
   const unit: WeightUnit = mode === 'external' ? unitProp : 'kg';
   const loadValue = toUnit(mode === 'assisted' ? set.assistanceKg : bar != null ? platesFromTotal(set.weightKg, bar) : set.weightKg, unit);
@@ -85,7 +87,7 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
   // Peso corporal de la serie: el guardado en la serie (foto del día) o el actual.
   const bw = set.bodyweightKg ?? (mode === 'external' ? null : bodyweightKg);
 
-  const save = async (completed: boolean) => {
+  const save = async (completed: boolean, m: LoadMode = mode) => {
     const r = parseDecimal(reps);
     const w = parseDecimal(kg);
     if ((r !== null && (Number.isNaN(r) || !Number.isInteger(r))) || (w !== null && Number.isNaN(w))) {
@@ -96,7 +98,7 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
       setError(timed ? 'Indica los segundos' : 'Indica las repeticiones');
       return false;
     }
-    const assistError = mode === 'assisted' ? validateAssistance(w, bw) : null;
+    const assistError = m === 'assisted' ? validateAssistance(w, bw) : null;
     if (assistError) {
       setError(assistError);
       return false;
@@ -105,9 +107,9 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
       await workoutsRepo.updateSet(db, set.id, {
         repetitions: timed ? null : r,
         durationSeconds: timed ? r : null,
-        weightKg: mode === 'assisted' ? null : bar != null ? totalFromPlates(fromUnit(w, unit), bar) : fromUnit(w, unit),
-        assistanceKg: mode === 'assisted' ? w : null,
-        bodyweightKg: mode === 'external' ? null : bw,
+        weightKg: m === 'assisted' ? null : bar != null ? totalFromPlates(fromUnit(w, unit), bar) : fromUnit(w, unit),
+        assistanceKg: m === 'assisted' ? w : null,
+        bodyweightKg: m === 'external' ? null : bw,
         completed,
       });
       setError(null);
@@ -126,6 +128,15 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
       void playSound('set_done');
     }
     if (ok) void Haptics.impactAsync(set.completed ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium);
+  };
+
+  /** Cambia la serie entre lastre y asistencia, conservando el número escrito. */
+  const switchMode = async () => {
+    const next: LoadMode = mode === 'assisted' ? 'bodyweight' : 'assisted';
+    setMode(next);
+    const ok = await save(set.completed, next);
+    if (!ok) setMode(mode);
+    else void Haptics.selectionAsync();
   };
 
   const openMenu = () =>
@@ -197,9 +208,26 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
             />
           </View>
           <View style={styles.field}>
-            <AppText variant="caption" style={styles.fieldLabel} numberOfLines={1}>
-              {bar != null ? `discos ${unit}` : mode === 'external' ? unit : FIELD_LABEL[mode]}
-            </AppText>
+            {canSwitch ? (
+              <Pressable
+                onPress={() => void switchMode()}
+                accessibilityRole="button"
+                accessibilityLabel={`Serie ${set.setNumber}: ${mode === 'assisted' ? 'asistencia' : 'lastre'}. Toca para cambiar a ${
+                  mode === 'assisted' ? 'lastre' : 'asistencia'
+                }`}
+                hitSlop={8}
+                style={[styles.modeChip, mode === 'assisted' && styles.modeChipAssist]}
+              >
+                <Ionicons name="swap-vertical" size={12} color={mode === 'assisted' ? colors.violet : colors.cyan} />
+                <AppText variant="caption" style={[styles.fieldLabel, { color: mode === 'assisted' ? colors.violet : colors.cyan }]} numberOfLines={1}>
+                  {FIELD_LABEL[mode]}
+                </AppText>
+              </Pressable>
+            ) : (
+              <AppText variant="caption" style={styles.fieldLabel} numberOfLines={1}>
+                {bar != null ? `discos ${unit}` : mode === 'external' ? unit : FIELD_LABEL[mode]}
+              </AppText>
+            )}
             <TextInput
               value={kg}
               onChangeText={setKg}
@@ -936,6 +964,18 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.surfaceHigh,
   },
+  modeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(34, 211, 238, 0.4)',
+  },
+  modeChipAssist: { borderColor: 'rgba(139, 92, 246, 0.5)' },
   check: {
     width: MIN_TOUCH,
     height: MIN_TOUCH,
