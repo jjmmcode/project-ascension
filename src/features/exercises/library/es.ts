@@ -128,7 +128,7 @@ export const ES: Record<string, SpanishText> = {
     tips: ["Usa topes de seguridad o un compañero cuando vayas cerca del fallo.", "Las muñecas rectas, encima de los codos."],
   },
   '0043': {
-    name: 'Press de banca inclinado con barra',
+    name: 'Press inclinado con barra',
     summary: 'Press con barra en banco inclinado: más énfasis en la parte alta del pecho y el hombro anterior.',
     steps: [
       'Pon el banco a unos 30°. Túmbate con los pies firmes, los omóplatos juntos y hacia abajo.',
@@ -145,7 +145,7 @@ export const ES: Record<string, SpanishText> = {
   '0049': { name: 'Press de banca con barra, agarre cerrado' },
   '0050': { name: 'Cruces con bandas elásticas' },
   '0051': {
-    name: 'Press de banca declinado con barra',
+    name: 'Press declinado con barra',
     summary: 'Press con barra en banco declinado: énfasis en la parte baja del pecho, con menos carga para el hombro.',
     steps: [
       'Ajusta el banco declinado (unos 15–30°) y engancha bien los pies en los rodillos.',
@@ -332,6 +332,21 @@ export const ES: Record<string, SpanishText> = {
   '0094': { name: 'Remo vertical con banda elástica' },
   '0095': { name: 'Jalón al pecho con agarre supino (variante)' },
   '0096': { name: 'Jalón al pecho con agarre en V' },
+  '9316': {
+    name: 'Fondos asistidos (máquina)',
+    summary: 'Fondos con una máquina que descuenta parte de tu peso. Más asistencia = más fácil. Tu progreso es ir bajando la asistencia.',
+    steps: [
+      'Elige la asistencia en la pila de peso, sube y apoya las rodillas en la plataforma.',
+      'Toma las manillas con los brazos extendidos, los hombros abajo y el pecho un poco adelante.',
+      'Baja doblando los codos hasta que los hombros queden a la altura de los codos (o justo debajo), sin encoger los hombros.',
+      'Empuja hasta extender los brazos, sin dejar que la plataforma te lance hacia arriba.',
+    ],
+    tips: [
+      'Anota la asistencia de cada serie: la app calcula tu carga efectiva (tu peso − asistencia).',
+      'Inclinarte adelante carga más el pecho; el tronco vertical carga más el tríceps.',
+      'Cuando completes todas las series en el tope de reps, baja la asistencia un escalón.',
+    ],
+  },
   '9087': {
     name: 'Dominadas asistidas (máquina)',
     summary: 'Dominadas con una máquina que descuenta parte de tu peso. Más asistencia = más fácil. Tu progreso es ir bajando la asistencia.',

@@ -1,5 +1,5 @@
 import { EXERCISE_TECHNIQUES, MUSCLE_LABEL } from '@/features/exercises/catalog';
-import { LIBRARY, MUSCLE_GROUP_LABEL, normalize } from '@/features/exercises/library';
+import { LIBRARY, MUSCLE_GROUP_LABEL, matchesWords, normalize } from '@/features/exercises/library';
 import type { ExerciseRef } from '@/database/repositories/workouts';
 
 /** Un ejercicio seleccionable en una sesión, venga de la técnica animada o de la biblioteca. */
@@ -90,5 +90,5 @@ export function findOption(id: string): ExerciseOption | undefined {
 
 export function searchOptions(query: string, onlyMine: boolean): ExerciseOption[] {
   const q = normalize(query.trim());
-  return PICKABLE_OPTIONS.filter((o) => (!onlyMine || o.fitsMyEquipment) && (!q || normalize(o.ref.name).includes(q)));
+  return PICKABLE_OPTIONS.filter((o) => (!onlyMine || o.fitsMyEquipment) && (!q || matchesWords(q, o.ref.name)));
 }

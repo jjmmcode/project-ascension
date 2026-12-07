@@ -46,6 +46,7 @@ export const STANDARDS: Record<string, Standard> = {
   'ek-0194': load('approx', 0.12, 0.2, 0.32, 0.46, 0.62), // extensión sobre la cabeza, mancuerna a dos manos
   // Espalda
   'ek-0087': load('approx', 0.8, 1.0, 1.33, 1.6, 1.9), // dominadas (carga efectiva): asistida/1/10/18/27 reps
+  'ek-9316': load('approx', 0.9, 1.23, 1.53, 1.9, 2.27), // fondos asistidos (misma escala que fondos, carga efectiva)
   'ek-9087': load('approx', 0.8, 1.0, 1.33, 1.6, 1.9), // dominadas asistidas (misma escala, carga efectiva)
   'ek-0024': load('approx', 0.19, 0.32, 0.49, 0.69, 0.92), // remo con mancuerna (por mano)
   'ek-0025': load('approx', 0.4, 0.6, 0.85, 1.15, 1.5), // remo sentado en polea

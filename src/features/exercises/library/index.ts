@@ -216,6 +216,25 @@ const EXTRA: Array<{ record: EverkineticRecord; imagesFrom: string | null; image
     imagesFrom: '0033',
     imageNote: 'Ilustración de referencia: elevación frontal con mancuerna. Con disco lo sujetas con ambas manos por los lados (a las 3 y a las 9).',
   },
+  // Pedido por el usuario el 07-12-2026.
+  {
+    record: {
+      id: '9316',
+      slug: 'assisted-dip-machine',
+      title: 'Assisted Dip (Machine)',
+      primer: '',
+      type: 'compound',
+      primary: ['pectoralis major'],
+      secondary: ['triceps brachii', 'deltoid'],
+      equipment: ['machine'],
+      steps: [],
+      tips: [],
+    },
+    imagesFrom: '0054',
+    imageNote:
+      'Ilustración de referencia: fondos en paralelas. En la máquina apoyas las rodillas en la plataforma, que te empuja hacia arriba y descuenta parte de tu peso.',
+    loadMode: 'assisted',
+  },
   // Pedidos por el usuario el 02-12-2026.
   {
     record: { ...core('9314', 'ab-crunch-machine-overhead', 'Ab Crunch Machine (overhead handles)', ['abdominals'], ['obliques']), equipment: ['machine'] },
@@ -339,6 +358,12 @@ export function searchLibrary(query: string, opts: { muscle?: MuscleGroup | null
     (e) =>
       (!opts.onlyMine || e.fitsMyEquipment) &&
       (!opts.muscle || e.primary.includes(opts.muscle)) &&
-      (!q || normalize(e.name).includes(q) || normalize(e.nameEn).includes(q)),
+      (!q || matchesWords(q, e.name) || matchesWords(q, e.nameEn)),
   );
+}
+
+/** Coincide si todas las palabras de la búsqueda aparecen en el nombre, en cualquier orden ("press inclinado barra"). */
+export function matchesWords(normalizedQuery: string, name: string): boolean {
+  const n = normalize(name);
+  return normalizedQuery.split(/\s+/).filter(Boolean).every((w) => n.includes(w));
 }

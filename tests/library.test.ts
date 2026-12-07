@@ -10,8 +10,8 @@ import { FEATURED_IDS } from '@/features/training/exerciseOptions';
 
 describe('biblioteca Everkinetic', () => {
   it('cada ejercicio tiene dos imágenes, nombre y al menos un músculo principal', () => {
-    // + jalón agarre abierto, dominadas asistidas 6 de core/antebrazo, press en máquina, elevación frontal con disco extensión de tríceps en polea , russian twist, plancha con arrastre, elevación de rodillas en fondos, crunch en máquina (2) y ab coaster (ilustración de referencia o sin dibujo)
-    expect(LIBRARY.length).toBe(EVERKINETIC.length + 17);
+    // + jalón agarre abierto, dominadas asistidas 6 de core/antebrazo, press en máquina, elevación frontal con disco extensión de tríceps en polea , russian twist, plancha con arrastre, elevación de rodillas en fondos, crunch en máquina (2) , ab coaster y fondos asistidos (ilustración de referencia o sin dibujo)
+    expect(LIBRARY.length).toBe(EVERKINETIC.length + 18);
     for (const e of LIBRARY) {
       if (e.images) expect(e.images).toHaveLength(2);
       else expect(e.imageNote).toBeTruthy();
@@ -81,5 +81,15 @@ describe('biblioteca Everkinetic', () => {
     expect(mine.every((e) => e.fitsMyEquipment)).toBe(true);
     expect(mine.some((e) => e.equipment.includes('smith machine'))).toBe(false);
     expect(getLibraryExercise('ek-0087')?.fitsMyEquipment).toBe(true);
+  });
+});
+
+describe('búsqueda por palabras', () => {
+  it('encuentra el press inclinado con barra y los fondos asistidos escribiendo las palabras en cualquier orden', () => {
+    const { searchLibrary } = jest.requireActual('@/features/exercises/library');
+    const names = (q: string) => searchLibrary(q).map((e: { name: string }) => e.name);
+    expect(names('press inclinado barra')).toContain('Press inclinado con barra');
+    expect(names('barra inclinado')).toContain('Press inclinado con barra');
+    expect(names('fondos asistidos')).toContain('Fondos asistidos (máquina)');
   });
 });
