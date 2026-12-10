@@ -30,6 +30,8 @@ export const cardioInputSchema = z.object({
   avgHr: z.number().int().min(40).max(220).nullish(),
   machineKm: z.number().gt(0).max(100).nullish(),
   machineKcal: z.number().gt(0).max(5000).nullish(),
+  /** Agarrado de las barras (derecho): descuenta ~12 % de kcal. */
+  handrails: z.boolean().nullish(),
 });
 export type CardioInput = z.infer<typeof cardioInputSchema>;
 
@@ -44,6 +46,7 @@ export interface CardioSession {
   avgHr: number | null;
   machineKm: number | null;
   machineKcal: number | null;
+  handrails: boolean;
   startedAt: string;
   localDate: string;
 }
@@ -59,6 +62,7 @@ interface Row {
   avg_hr: number | null;
   machine_km: number | null;
   machine_kcal: number | null;
+  handrails: number | null;
   started_at: string;
   local_date: string;
 }
@@ -73,6 +77,7 @@ const map = (r: Row): CardioSession => ({
   avgHr: r.avg_hr ?? null,
   machineKm: r.machine_km ?? null,
   machineKcal: r.machine_kcal ?? null,
+  handrails: !!r.handrails,
   startedAt: r.started_at,
   localDate: r.local_date,
 });
@@ -98,10 +103,10 @@ export async function logCardio(db: Db, profileId: string, input: CardioInput, n
   const startedAt = new Date(now.getTime() - v.minutes * 60_000).toISOString();
   const ts = nowIso();
   await db.runAsync(
-    `INSERT INTO cardio_sessions (id, profile_id, mode, speed_kmh, incline_pct, minutes, weight_kg, kcal, avg_hr, machine_km, machine_kcal,
+    `INSERT INTO cardio_sessions (id, profile_id, mode, speed_kmh, incline_pct, minutes, weight_kg, kcal, avg_hr, machine_km, machine_kcal, handrails,
        started_at, local_date, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, profileId, v.mode, v.speedKmh, v.inclinePct, v.minutes, weightKg, kcal, v.avgHr ?? null, v.machineKm ?? null, v.machineKcal ?? null,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, profileId, v.mode, v.speedKmh, v.inclinePct, v.minutes, weightKg, kcal, v.avgHr ?? null, v.machineKm ?? null, v.machineKcal ?? null, v.handrails ? 1 : 0,
       startedAt, localDateKey(now), ts, ts],
   );
   const xp: AwardResult =

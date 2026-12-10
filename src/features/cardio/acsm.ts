@@ -27,9 +27,23 @@ export function vo2(mode: CardioMode, speedKmh: number, inclinePct: number): num
 /** METs brutos (VO2 / 3,5). */
 export const mets = (mode: CardioMode, speedKmh: number, inclinePct: number) => vo2(mode, speedKmh, inclinePct) / 3.5;
 
-export function netKcal(args: { mode: CardioMode; speedKmh: number; inclinePct: number; minutes: number; weightKg: number }): number {
+/**
+ * Agarrarse de las barras manteniéndose derecho baja el gasto ~12 % (al 10 %: 7,77 vs 8,83 kcal/min;
+ * Int J Exerc Sci 2014, Cybex y UMass Lowell). Echarse hacia atrás lo baja ~32 %: eso no se corrige aquí.
+ */
+export const HANDRAIL_FACTOR = 0.88;
+
+export function netKcal(args: {
+  mode: CardioMode;
+  speedKmh: number;
+  inclinePct: number;
+  minutes: number;
+  weightKg: number;
+  handrails?: boolean | null;
+}): number {
   const v = vo2(args.mode, args.speedKmh, args.inclinePct);
-  return Math.max(0, ((v - 3.5) * args.weightKg * args.minutes) / 1000) * 5;
+  const kcal = Math.max(0, ((v - 3.5) * args.weightKg * args.minutes) / 1000) * 5;
+  return args.handrails ? kcal * HANDRAIL_FACTOR : kcal;
 }
 
 /** ¿Está la velocidad fuera del rango donde la ecuación es más precisa? (para avisar, no para bloquear) */

@@ -45,6 +45,7 @@ export default function CardioScreen() {
   const [hr, setHr] = useState('');
   const [km, setKm] = useState('');
   const [kcalMachine, setKcalMachine] = useState('');
+  const [handrails, setHandrails] = useState<'no' | 'yes'>('no');
   const [weight, setWeight] = useState<number | null>(null);
   const [recent, setRecent] = useState<CardioSession[]>([]);
   const [week, setWeek] = useState(0);
@@ -80,6 +81,7 @@ export default function CardioScreen() {
     avgHr: hrValue == null ? null : Math.round(hrValue),
     machineKm: opt(km),
     machineKcal: opt(kcalMachine),
+    handrails: handrails === 'yes',
   });
   const preview = useMemo(() => {
     if (!parsed.success) return null;
@@ -127,6 +129,7 @@ export default function CardioScreen() {
       setHr('');
       setKm('');
       setKcalMachine('');
+      setHandrails('no');
       setWhen('today');
       await load();
     } catch (e) {
@@ -207,6 +210,19 @@ export default function CardioScreen() {
           onChange={(v) => setWhen(v as 'today' | 'yesterday')}
           color={colors.cyan}
         />
+        <ChoiceChips
+          label="Barras"
+          options={[
+            { value: 'no', label: 'Sin agarrarme' },
+            { value: 'yes', label: 'Agarrado (derecho)' },
+          ]}
+          value={handrails}
+          onChange={(v) => setHandrails(v as 'no' | 'yes')}
+          color={colors.cyan}
+        />
+        <AppText variant="caption" color={colors.textFaint}>
+          Agarrado y derecho se gasta ~12 % menos: la app lo descuenta. No te eches hacia atrás colgado de las barras: ahí se pierde ~32 %.
+        </AppText>
         <AppText variant="label" color={colors.textFaint}>
           Lo que marca la máquina (opcional)
         </AppText>
@@ -243,8 +259,8 @@ export default function CardioScreen() {
         <Button label="Guardar sesión" icon="walk" onPress={save} loading={busy} disabled={!parsed.success} />
         <AppText variant="caption" color={colors.textFaint}>
           Kcal netas (sin el gasto en reposo) con las ecuaciones del ACSM y tu último peso
-          {weight ? ` (${formatNumber(weight)} kg)` : ''}. Suponen que no te agarras de las barras: agarrarse hace que el número
-          real sea menor. Las kcal de la máquina se guardan como referencia: suelen salir más altas que las reales (en mediciones con
+          {weight ? ` (${formatNumber(weight)} kg)` : ''}. Si marcas «Agarrado», se descuenta ~12 % (estudio de Cybex y UMass Lowell,
+          2014). Las kcal de la máquina se guardan como referencia: suelen salir más altas que las reales (en mediciones con
           analizador de oxígeno, alrededor de un 20 %), por eso la app muestra su propio cálculo.
         </AppText>
       </Card>
@@ -271,6 +287,7 @@ export default function CardioScreen() {
                 <AppText variant="caption" color={colors.textFaint}>
                   {c.mode === 'walk' ? 'Caminata' : 'Carrera'}
                   {c.kcal != null ? ` · ${c.kcal} kcal` : ''}
+                  {c.handrails ? ' · con barras' : ''}
                   {c.avgHr != null ? ` · ${c.avgHr} lpm` : ''}
                   {c.machineKm != null ? ` · ${formatNumber(c.machineKm, 2)} km` : ''}
                   {c.machineKcal != null ? ` · máquina ${formatNumber(c.machineKcal, 0)} kcal` : ''}

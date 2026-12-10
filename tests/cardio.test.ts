@@ -112,3 +112,21 @@ describe('datos de la máquina y registro de ayer', () => {
     db.close();
   });
 });
+
+describe('agarrado de las barras', () => {
+  it('descuenta ~12 % de kcal y lo guarda en la sesión', async () => {
+    const db = createTestDb();
+    await migrate(db);
+    const profile = await profilesRepo.create(db, { displayName: 'Test', heightCm: 175 });
+    const now = new Date('2026-11-05T23:00:00.000Z');
+    const base = { mode: 'walk' as const, speedKmh: 5.5, inclinePct: 10, minutes: 30 };
+    const free = netKcal({ ...base, weightKg: 85 });
+    const held = netKcal({ ...base, weightKg: 85, handrails: true });
+    expect(held / free).toBeCloseTo(0.88, 5);
+    const r = await logCardio(db, profile.id, { ...base, handrails: true }, now);
+    expect(r.session.handrails).toBe(true);
+    const plain = await logCardio(db, profile.id, base, new Date(now.getTime() + 3600_000));
+    expect(plain.session.handrails).toBe(false);
+    db.close();
+  });
+});
