@@ -13,7 +13,8 @@ export const CURATED_ALTERNATIVES: Record<string, string[]> = {
   // Banda de extensión de dedos → extensores del antebrazo
   'ek-9318': ['ek-9321', 'ek-0257'],
   // Curl de muñeca ↔ curl de dedos
-  'ek-9306': ['ek-9319', 'ek-9320'],
+  'ek-9306': ['ek-9326', 'ek-9319', 'ek-9320'],
+  'ek-9326': ['ek-9306', 'ek-9319'],
   'ek-9319': ['ek-9306', 'ek-9317'],
   'ek-9321': ['ek-9318', 'ek-0257'],
   'ek-9320': ['ek-9322', 'ek-9317'],

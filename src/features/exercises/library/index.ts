@@ -245,6 +245,11 @@ const EXTRA: Array<{ record: EverkineticRecord; imagesFrom: string | null; image
     imageNote:
       'Ilustración de referencia: elevaciones posteriores inclinado con la cabeza apoyada. Sentado, el torso queda inclinado sobre los muslos y el movimiento de brazos es el mismo.',
   },
+  {
+    record: { ...core('9326', 'seated-hanging-wrist-curl-dumbbell', 'Seated Wrist Curl, Arms Hanging: Dumbbell', ['forearm'], []), equipment: ['dumbbells', 'flat bench'] },
+    imagesFrom: null,
+    imageNote: 'Sin ilustración en la biblioteca: guíate por los pasos y el mapa muscular.',
+  },
   // Alternativas de agarre sin el kit (10-12-2026).
   {
     record: { ...core('9319', 'dumbbell-finger-curl', 'Finger Curl: Dumbbell', ['forearm'], []), equipment: ['dumbbell', 'bench'] },

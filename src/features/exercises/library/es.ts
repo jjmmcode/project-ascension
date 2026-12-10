@@ -393,6 +393,21 @@ export const ES: Record<string, SpanishText> = {
       'Equivale a la versión en polea: si la polea está ocupada, haz esta con las mismas series y repeticiones.',
     ],
   },
+  '9326': {
+    name: 'Curl de muñeca sentado con brazos colgando',
+    summary: 'Flexores del antebrazo con las mancuernas colgando a los lados: solo se mueve la muñeca.',
+    steps: [
+      'Siéntate en el borde de un banco, espalda recta, con una mancuerna en cada mano y los brazos estirados colgando a los lados.',
+      'Las palmas miran hacia adelante (o hacia el cuerpo) y las mancuernas quedan suspendidas sin tocar el banco.',
+      'Flexiona las muñecas subiendo las mancuernas hacia adelante y arriba, sin doblar los codos.',
+      'Mantén un instante y baja despacio hasta estirar la muñeca.',
+    ],
+    tips: [
+      'Los brazos no se mueven: si doblas los codos se convierte en un curl de bíceps.',
+      'Peso parecido o algo menor que en el curl de muñeca apoyado.',
+      'Anota el peso de UNA mancuerna.',
+    ],
+  },
   '9319': {
     name: 'Curl de dedos con mancuerna',
     summary: 'Abrir y cerrar la mano con la mancuerna: fuerza de agarre de aplastamiento, como el hand grip pero con mancuerna.',
