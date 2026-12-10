@@ -20,10 +20,16 @@ Ecuaciones metabólicas del ACSM (S en m/min, G = inclinación en fracción, VO2
 Ejemplo: 80 kg, 6 km/h, 8 %, 30 min → VO2 27,9 → ≈293 kcal netas. Se usa el último peso confirmado de ≤30 días; sin peso
 no se inventan kcal. Supone que no te agarras de las barras. Cada sesión ofrece una línea lista para copiar en Fitia.
 
+Datos de la máquina (opcionales, v10): frecuencia cardíaca media, distancia y kcal que muestra la caminadora. Se guardan
+como referencia; para Fitia se usa el cálculo ACSM, porque los contadores de las máquinas suelen sobreestimar (≈20 % en
+mediciones con analizador de oxígeno). La sesión se puede registrar para «hoy» o «ayer», y desde la sesión de pesas
+(«Añadir cardio») o la pantalla de cierre.
+
 ## Progresión
 
 - XP: 50 por sesión de ≥10 min, una vez al día.
-- RES: una sesión de ≥20 min y llegar a 150 min en la semana son hechos que pueden dar puntos. Tras 6 semanas sin cardio
-  los puntos de RES se pierden; vuelven al retomar la caminadora.
+- RES: una sesión de ≥20 min y llegar a 150 y a 300 min en la semana ISO (OMS: 150–300 min) son hechos que pueden dar
+  puntos. Tras 6 semanas sin cardio los puntos de RES se pierden; vuelven al retomar la caminadora.
+- DIS: ≥10 min de cardio el sábado o el domingo cuentan como «fin de semana activo» (una vez por semana).
 - Eje Cardio del radar: minutos de los últimos 7 días frente a 150 (recomendación de la OMS).
 - La penitencia sigue contando solo sesiones de pesas.

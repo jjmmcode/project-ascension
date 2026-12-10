@@ -4,8 +4,14 @@
  * - Cada nivel alcanzado (desde el 2) da 3 puntos.
  * - Se reparten solos según lo que hiciste entre ese nivel y el anterior (como el modo
  *   automático de Habitica): récords y subidas de rank → FUE; semanas con ≥10 series en un
- *   músculo → VOL; sesiones del plan y semanas completas → DIS; sesiones de core → NÚC.
- *   caminadora → RES (sesiones de ≥20 min y semanas de 150 min). VIT (nutrición) llega en la Fase 3.
+ *   músculo → VOL; sesiones de core → NÚC; caminadora → RES (sesiones de ≥20 min y semanas de
+ *   150 y 300 min, OMS). VIT (nutrición) llega en la Fase 3.
+ * - DIS mide constancia semanal, no días fijos (Lally et al., 2010: saltarse un día no frena el
+ *   hábito; la inconstancia sí): días distintos con fuerza en la semana, cualquier día. Meta = días
+ *   de gimnasio del plan (4); con meta − 1 hay un premio menor. Fin de semana activo (fuerza o
+ *   cardio) da un bonus. Racha de semanas cumplidas con un comodín: fallar una semana no la
+ *   rompe, fallar dos seguidas sí (Silverman y Barasch, 2023: poder «reparar» la racha evita
+ *   el abandono).
  * - Cada punto guarda su motivo («récord: curl con barra 30 kg × 10»).
  * - Pérdida por inactividad: los puntos físicos (FUE, VOL, NÚC, RES) quedan «perdidos» si su
  *   fuente lleva más de 6 semanas sin entrenarse (RES: 6 semanas sin cardio); DIS nunca se pierde. Al volver a entrenar esa
@@ -29,9 +35,9 @@ const DAY = 86_400_000;
 export const ATTRIBUTE_INFO: Record<AttributeKey, { short: string; name: string; source: string; available: boolean }> = {
   FUE: { short: 'FUE', name: 'Fuerza', source: 'récords y subidas de rank', available: true },
   VOL: { short: 'VOL', name: 'Volumen', source: 'semanas con ≥10 series por músculo', available: true },
-  DIS: { short: 'DIS', name: 'Disciplina', source: 'sesiones del plan y semanas completas', available: true },
+  DIS: { short: 'DIS', name: 'Disciplina', source: 'días entrenados, semana cumplida (4 días, cualquier día), fin de semana activo y racha semanal', available: true },
   NUC: { short: 'NÚC', name: 'Núcleo', source: 'sesiones de core', available: true },
-  RES: { short: 'RES', name: 'Resistencia', source: 'caminadora: sesiones de ≥20 min y semanas de 150 min', available: true },
+  RES: { short: 'RES', name: 'Resistencia', source: 'caminadora: sesiones de ≥20 min y semanas de 150 y 300 min', available: true },
   VIT: { short: 'VIT', name: 'Vitalidad', source: 'nutrición e hidratación (Fase 3)', available: false },
 };
 
@@ -54,10 +60,49 @@ export interface AttributeInput {
   cardio?: Array<{ at: string; minutes: number; speedKmh: number; inclinePct: number }>;
 }
 
-type EventKind = 'rank_up' | 'pr' | 'volume_week' | 'week_complete' | 'core' | 'plan_session' | 'cardio' | 'cardio_week';
+type EventKind =
+  | 'rank_up'
+  | 'pr'
+  | 'volume_week'
+  | 'week_complete'
+  | 'week_almost'
+  | 'weekend'
+  | 'streak'
+  | 'core'
+  | 'plan_session'
+  | 'cardio'
+  | 'cardio_week'
+  | 'cardio_week_high';
 
 export const CARDIO_SESSION_MIN = 20;
 export const CARDIO_WEEK_MIN = 150;
+export const CARDIO_WEEK_HIGH_MIN = 300;
+/** Minutos de cardio para que un sábado o domingo cuente como día activo. */
+export const WEEKEND_CARDIO_MIN = 10;
+/** Meta de días de fuerza por semana si el plan no define días. */
+export const DEFAULT_WEEKLY_TARGET = 4;
+/** Series completadas para que una sesión cuente como día de entrenamiento. */
+export const MIN_SETS_FOR_DAY = 3;
+
+/** Racha semanal con un comodín: tras cada semana cumplida, cuántas lleva seguidas. */
+export function weeklyStreaks(metWeeks: string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  let prev: string | null = null;
+  let streak = 0;
+  for (const w of [...new Set(metWeeks)].sort()) {
+    const gap = prev ? Math.round((Date.parse(w) - Date.parse(prev)) / (7 * DAY)) - 1 : Infinity;
+    streak = gap <= 1 ? streak + 1 : 1; // 0 o 1 semana fallada (comodín) la mantiene
+    out.set(w, streak);
+    prev = w;
+  }
+  return out;
+}
+
+/** Hitos de racha que dan punto: 2 semanas y luego cada 4 (4, 8, 12…). */
+export const isStreakMilestone = (n: number) => n === 2 || (n >= 4 && n % 4 === 0);
+
+/** Día ISO (1 = lunes … 7 = domingo) en la zona del usuario. */
+const isoDow = (d: Date) => new Date(`${localDateKey(d)}T12:00:00Z`).getUTCDay() || 7;
 
 interface ActivityEvent {
   attr: AttributeKey;
@@ -122,7 +167,14 @@ export function activityEvents(input: AttributeInput): ActivityEvent[] {
   const weekMuscle = new Map<string, number>();
   const weekGymDays = new Map<string, Set<string>>();
   const history: PhysiqueSet[] = [];
-  const gym = new Set(input.gymDays);
+  const target = new Set(input.gymDays).size || DEFAULT_WEEKLY_TARGET;
+  const metAt = new Map<string, string>();
+  const weekendDone = new Set<string>();
+  const markWeekend = (week: string, at: string, what: string) => {
+    if (weekendDone.has(week)) return;
+    weekendDone.add(week);
+    events.push({ attr: 'DIS', kind: 'weekend', weight: 2, at, muscle: null, reason: `fin de semana activo: ${what}` });
+  };
   const workouts = [...input.workouts].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 
   for (const w of workouts) {
@@ -181,18 +233,26 @@ export function activityEvents(input: AttributeInput): ActivityEvent[] {
       events.push({ attr: 'NUC', kind: 'core', weight: 2, at, muscle: 'core', reason: 'sesión de core' });
     }
 
-    // Disciplina: sesión del plan y semana completa
-    if (w.templateName && done.length >= 3) {
-      events.push({ attr: 'DIS', kind: 'plan_session', weight: 1, at, muscle: null, reason: `sesión: ${w.templateName.toLowerCase()}` });
-      const dow = new Date(`${localDateKey(day)}T12:00:00Z`).getUTCDay() || 7;
-      if (gym.has(dow)) {
-        const set = weekGymDays.get(week) ?? new Set<string>();
-        const before = set.size;
-        set.add(localDateKey(day));
-        weekGymDays.set(week, set);
-        if (gym.size > 0 && before < gym.size && set.size >= gym.size) {
-          events.push({ attr: 'DIS', kind: 'week_complete', weight: 3, at, muscle: null, reason: `semana del plan completa (${set.size}/${gym.size})` });
+    // Disciplina: un día de entrenamiento (cualquier día, del plan o libre) y la meta semanal
+    if (done.length >= MIN_SETS_FOR_DAY) {
+      const dayKey = localDateKey(day);
+      const set = weekGymDays.get(week) ?? new Set<string>();
+      const before = set.size;
+      set.add(dayKey);
+      weekGymDays.set(week, set);
+      if (set.size > before) {
+        events.push({
+          attr: 'DIS', kind: 'plan_session', weight: 1, at, muscle: null,
+          reason: w.templateName ? `sesión: ${w.templateName.toLowerCase()}` : 'sesión libre',
+        });
+        if (target > 1 && set.size === target - 1) {
+          events.push({ attr: 'DIS', kind: 'week_almost', weight: 1, at, muscle: null, reason: `${target - 1} de ${target} días en la semana` });
         }
+        if (set.size === target) {
+          events.push({ attr: 'DIS', kind: 'week_complete', weight: 3, at, muscle: null, reason: `semana cumplida (${target} días)` });
+          metAt.set(week, at);
+        }
+        if (isoDow(day) >= 6) markWeekend(week, at, 'fuerza');
       }
     }
   }
@@ -213,8 +273,19 @@ export function activityEvents(input: AttributeInput): ActivityEvent[] {
     if (before < CARDIO_WEEK_MIN && before + c.minutes >= CARDIO_WEEK_MIN) {
       events.push({ attr: 'RES', kind: 'cardio_week', weight: 3, at: c.at, muscle: null, reason: `${CARDIO_WEEK_MIN} min de cardio en la semana` });
     }
+    if (before < CARDIO_WEEK_HIGH_MIN && before + c.minutes >= CARDIO_WEEK_HIGH_MIN) {
+      events.push({ attr: 'RES', kind: 'cardio_week_high', weight: 2, at: c.at, muscle: null, reason: `${CARDIO_WEEK_HIGH_MIN} min de cardio en la semana` });
+    }
+    if (c.minutes >= WEEKEND_CARDIO_MIN && isoDow(new Date(c.at)) >= 6) markWeekend(wk, c.at, 'cardio');
   }
-  return events;
+
+  // Racha de semanas cumplidas (con un comodín)
+  for (const [week, n] of weeklyStreaks([...metAt.keys()])) {
+    if (n >= 2 && isStreakMilestone(n)) {
+      events.push({ attr: 'DIS', kind: 'streak', weight: 2, at: metAt.get(week)!, muscle: null, reason: `racha de ${n} semanas cumplidas` });
+    }
+  }
+  return events.sort((a, b) => a.at.localeCompare(b.at));
 }
 
 /** Reparte los 3 puntos de cada nivel con los hechos de su tramo. */

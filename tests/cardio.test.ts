@@ -5,7 +5,7 @@ import { distanceKm, netKcal, outsideValidRange, suggestedMode, vo2 } from '@/fe
 import { createTestDb } from './helpers/nodeDb';
 import { migrate, profilesRepo } from '@/database';
 import { bodyMetricsRepo } from '@/database/repositories/bodyMetrics';
-import { cardioMinutes7d, fitiaLine, listCardio, logCardio } from '@/services/cardio';
+import { cardioMinutes7d, cardioMinutesThisWeek, fitiaLine, listCardio, logCardio, yesterdayOf } from '@/services/cardio';
 import { totalXp } from '@/services/xp';
 import { computeAttributes, type AttributeInput } from '@/features/attributes/engine';
 import { totalXpForLevel } from '@/features/progression/leveling';
@@ -78,7 +78,7 @@ describe('atributo RES', () => {
     const cardio = [
       { at: '2026-11-03T10:00:00.000Z', minutes: 60, speedKmh: 6, inclinePct: 8 },
       { at: '2026-11-05T10:00:00.000Z', minutes: 60, speedKmh: 6, inclinePct: 8 },
-      { at: '2026-11-07T10:00:00.000Z', minutes: 40, speedKmh: 5.5, inclinePct: 10 },
+      { at: '2026-11-06T10:00:00.000Z', minutes: 40, speedKmh: 5.5, inclinePct: 10 },
     ];
     const s = computeAttributes(base(cardio, '2026-11-12T00:00:00.000Z'));
     expect(s.values.RES).toBe(3); // 4 hechos de RES para los 3 puntos del nivel 2
@@ -86,5 +86,29 @@ describe('atributo RES', () => {
     const later = computeAttributes(base(cardio, '2026-12-25T00:00:00.000Z'));
     expect(later.values.RES).toBe(0);
     expect(later.points.find((p) => p.attr === 'RES')?.recover).toBe('vuelve a la caminadora para recuperarlo');
+  });
+});
+
+describe('datos de la máquina y registro de ayer', () => {
+  it('guarda FC media, km y kcal de la máquina; «ayer» queda en la fecha de ayer y cuenta en la semana', async () => {
+    const db = createTestDb();
+    await migrate(db);
+    const profile = await profilesRepo.create(db, { displayName: 'Test', heightCm: 175 });
+    const now = new Date('2026-11-05T23:00:00.000Z'); // jueves 20:00 en Santiago
+    const r = await logCardio(
+      db,
+      profile.id,
+      { mode: 'walk', speedKmh: 5.5, inclinePct: 10, minutes: 40, avgHr: 132, machineKm: 3.6, machineKcal: 410 },
+      yesterdayOf(now),
+    );
+    expect(r.session.avgHr).toBe(132);
+    expect(r.session.machineKm).toBe(3.6);
+    expect(r.session.machineKcal).toBe(410);
+    expect(r.session.localDate).toBe('2026-11-04');
+    const plain = await logCardio(db, profile.id, { mode: 'walk', speedKmh: 5, inclinePct: 0, minutes: 20 }, now);
+    expect(plain.session.avgHr).toBeNull();
+    expect(await cardioMinutesThisWeek(db, profile.id, now)).toBe(60);
+    await expect(logCardio(db, profile.id, { mode: 'walk', speedKmh: 5, inclinePct: 0, minutes: 20, avgHr: 400 }, now)).rejects.toThrow();
+    db.close();
   });
 });

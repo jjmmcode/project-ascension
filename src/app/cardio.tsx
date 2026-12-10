@@ -12,13 +12,15 @@ import { distanceKm, mets, netKcal, outsideValidRange, suggestedMode, type Cardi
 import {
   CARDIO_MIN_MINUTES,
   cardioInputSchema,
-  cardioMinutes7d,
+  cardioMinutesThisWeek,
   cardioWeight,
   deleteCardio,
   fitiaLine,
   listCardio,
   logCardio,
   WEEKLY_CARDIO_MINUTES,
+  WEEKLY_CARDIO_MINUTES_HIGH,
+  yesterdayOf,
   type CardioSession,
   type LogCardioResult,
 } from '@/services/cardio';
@@ -41,6 +43,10 @@ export default function CardioScreen() {
   const [incline, setIncline] = useState('');
   const [minutes, setMinutes] = useState('');
   const [mode, setMode] = useState<CardioMode | null>(null);
+  const [when, setWhen] = useState<'today' | 'yesterday'>('today');
+  const [hr, setHr] = useState('');
+  const [km, setKm] = useState('');
+  const [kcalMachine, setKcalMachine] = useState('');
   const [weight, setWeight] = useState<number | null>(null);
   const [recent, setRecent] = useState<CardioSession[]>([]);
   const [week, setWeek] = useState(0);
@@ -51,7 +57,7 @@ export default function CardioScreen() {
 
   const load = useCallback(async () => {
     if (!profile) return;
-    const [w, r, m] = await Promise.all([cardioWeight(db, profile.id), listCardio(db, profile.id, 10), cardioMinutes7d(db, profile.id)]);
+    const [w, r, m] = await Promise.all([cardioWeight(db, profile.id), listCardio(db, profile.id, 10), cardioMinutesThisWeek(db, profile.id)]);
     setWeight(w);
     setRecent(r);
     setWeek(m);
@@ -67,7 +73,17 @@ export default function CardioScreen() {
   const g = incline.trim() === '' ? 0 : parseDecimal(incline);
   const m = parseDecimal(minutes);
   const effMode: CardioMode = mode ?? (s ? suggestedMode(s) : 'walk');
-  const parsed = cardioInputSchema.safeParse({ mode: effMode, speedKmh: s, inclinePct: g, minutes: m });
+  const opt = (txt: string) => (txt.trim() === '' ? null : parseDecimal(txt));
+  const hrValue = opt(hr);
+  const parsed = cardioInputSchema.safeParse({
+    mode: effMode,
+    speedKmh: s,
+    inclinePct: g,
+    minutes: m,
+    avgHr: hrValue == null ? null : Math.round(hrValue),
+    machineKm: opt(km),
+    machineKcal: opt(kcalMachine),
+  });
   const preview = useMemo(() => {
     if (!parsed.success) return null;
     const v = parsed.data;
@@ -85,7 +101,7 @@ export default function CardioScreen() {
     try {
       const xpBefore = useProfileStore.getState().totalXp;
       const before = computeAttributes(await loadAttributeInput(db, profile.id));
-      const r = await logCardio(db, profile.id, parsed.data);
+      const r = await logCardio(db, profile.id, parsed.data, when === 'yesterday' ? yesterdayOf() : new Date());
       const mid = computeAttributes(await loadAttributeInput(db, profile.id));
       const recovered = (await awardRecoveries(db, profile.id, before, mid)).map(toEventPoint);
       const after = computeAttributes(await loadAttributeInput(db, profile.id));
@@ -112,6 +128,10 @@ export default function CardioScreen() {
       setIncline('');
       setMinutes('');
       setMode(null);
+      setHr('');
+      setKm('');
+      setKcalMachine('');
+      setWhen('today');
       await load();
     } catch (e) {
       Alert.alert('No se pudo guardar', e instanceof Error ? e.message : String(e));
@@ -197,6 +217,30 @@ export default function CardioScreen() {
           onChange={(v) => setMode(v as CardioMode)}
           color={colors.cyan}
         />
+        <ChoiceChips
+          label="Cuándo"
+          options={[
+            { value: 'today', label: 'Hoy' },
+            { value: 'yesterday', label: 'Ayer' },
+          ]}
+          value={when}
+          onChange={(v) => setWhen(v as 'today' | 'yesterday')}
+          color={colors.cyan}
+        />
+        <AppText variant="label" color={colors.textFaint}>
+          Lo que marca la máquina (opcional)
+        </AppText>
+        <TextField label="Frecuencia cardíaca media" unit="lpm" value={hr} onChangeText={setHr} keyboardType="number-pad" placeholder="Ej. 130" optional />
+        <TextField label="Distancia" unit="km" value={km} onChangeText={setKm} keyboardType="decimal-pad" placeholder="Ej. 3,5" optional />
+        <TextField
+          label="Calorías"
+          unit="kcal"
+          value={kcalMachine}
+          onChangeText={setKcalMachine}
+          keyboardType="number-pad"
+          placeholder="Ej. 350"
+          optional
+        />
         {preview ? (
           <View style={styles.preview}>
             <AppText variant="heading">
@@ -213,24 +257,25 @@ export default function CardioScreen() {
           </View>
         ) : (
           <AppText variant="caption" color={colors.textFaint}>
-            Velocidad entre 1 y 25 km/h, inclinación de 0 a 30 % y hasta 300 min.
+            Velocidad entre 1 y 25 km/h, inclinación de 0 a 30 % y hasta 300 min. Frecuencia cardíaca entre 40 y 220 lpm.
           </AppText>
         )}
         <Button label="Guardar sesión" icon="walk" onPress={save} loading={busy} disabled={!parsed.success} />
         <AppText variant="caption" color={colors.textFaint}>
           Kcal netas (sin el gasto en reposo) con las ecuaciones del ACSM y tu último peso
           {weight ? ` (${formatNumber(weight)} kg)` : ''}. Suponen que no te agarras de las barras: agarrarse hace que el número
-          real sea menor.
+          real sea menor. Las kcal de la máquina se guardan como referencia: suelen salir más altas que las reales (en mediciones con
+          analizador de oxígeno, alrededor de un 20 %), por eso la app usa su propio cálculo para Fitia.
         </AppText>
       </Card>
 
-      <Card title="Últimos 7 días" accent={colors.cyan}>
+      <Card title="Esta semana (lunes a domingo)" accent={colors.cyan}>
         <AppText variant="heading">
-          {formatNumber(week, 0)} / {WEEKLY_CARDIO_MINUTES} min
+          {formatNumber(week, 0)} / {week >= WEEKLY_CARDIO_MINUTES ? WEEKLY_CARDIO_MINUTES_HIGH : WEEKLY_CARDIO_MINUTES} min
         </AppText>
         <AppText variant="caption">
-          La OMS recomienda al menos 150 min por semana de actividad moderada. Llegar a 150 en la semana da un punto de RES; cada
-          sesión de 20 min o más también suma.
+          La OMS recomienda entre 150 y 300 min por semana de actividad moderada. Llegar a 150 da un punto de RES, llegar a 300 da otro,
+          y cada sesión de 20 min o más también suma. El cardio del sábado o el domingo cuenta además como fin de semana activo (DIS).
         </AppText>
       </Card>
 
@@ -246,6 +291,9 @@ export default function CardioScreen() {
                 <AppText variant="caption" color={colors.textFaint}>
                   {c.mode === 'walk' ? 'Caminata' : 'Carrera'}
                   {c.kcal != null ? ` · ${c.kcal} kcal` : ''}
+                  {c.avgHr != null ? ` · ${c.avgHr} lpm` : ''}
+                  {c.machineKm != null ? ` · ${formatNumber(c.machineKm, 2)} km` : ''}
+                  {c.machineKcal != null ? ` · máquina ${formatNumber(c.machineKcal, 0)} kcal` : ''}
                 </AppText>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel="Copiar para Fitia" onPress={() => void copy(fitiaLine(c))} style={styles.iconBtn}>

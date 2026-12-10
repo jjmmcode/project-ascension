@@ -450,6 +450,12 @@ function ResultView({
         </Card>
       ) : null}
       <EnergyCard result={result} />
+      <Card title="¿Vas a hacer cardio?" accent={colors.cyan}>
+        <AppText variant="caption">
+          Registra la caminadora de hoy con lo que marque la máquina: suma a tu Resistencia (RES) y a los minutos de la semana.
+        </AppText>
+        <Button label="Registrar caminadora" icon="walk" variant="secondary" onPress={() => router.push('/cardio')} />
+      </Card>
       <Button label="Volver a Status" icon="pulse" onPress={() => router.replace('/')} />
     </Screen>
   );
@@ -815,6 +821,7 @@ export default function WorkoutSessionScreen() {
       })}
 
       <Button label="Añadir ejercicio" icon="add-circle" variant="secondary" onPress={() => router.push('/workout/add')} />
+      <Button label="Añadir cardio (caminadora)" icon="walk" variant="secondary" onPress={() => router.push('/cardio')} />
       <Button
         label={doneCount >= MIN_COMPLETED_SETS ? 'Terminar entrenamiento' : `Terminar (mínimo ${MIN_COMPLETED_SETS} series hechas)`}
         icon="flag"

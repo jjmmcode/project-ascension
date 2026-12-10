@@ -11,19 +11,25 @@ import {
   netKcal,
   type CardioMode,
 } from '@/features/cardio/acsm';
-import { localDateKey, nowIso } from '@/lib/time';
+import { isoWeekStart, localDateKey, nowIso } from '@/lib/time';
 import { awardXp, type AwardResult } from './xp';
 
 /** Minutos mínimos para que la sesión dé XP y cuente para RES. */
 export const CARDIO_MIN_MINUTES = 10;
 /** Meta semanal de la OMS: 150 min de actividad moderada. */
 export const WEEKLY_CARDIO_MINUTES = 150;
+/** Nivel alto de la OMS: 300 min (beneficios adicionales). */
+export const WEEKLY_CARDIO_MINUTES_HIGH = 300;
 
 export const cardioInputSchema = z.object({
   mode: z.enum(['walk', 'run']),
   speedKmh: z.number().min(MIN_SPEED_KMH).max(MAX_SPEED_KMH),
   inclinePct: z.number().min(0).max(MAX_INCLINE_PCT),
   minutes: z.number().gt(0).max(MAX_MINUTES),
+  /** Datos que muestra la máquina (opcionales; se guardan tal cual). */
+  avgHr: z.number().int().min(40).max(220).nullish(),
+  machineKm: z.number().gt(0).max(100).nullish(),
+  machineKcal: z.number().gt(0).max(5000).nullish(),
 });
 export type CardioInput = z.infer<typeof cardioInputSchema>;
 
@@ -35,6 +41,9 @@ export interface CardioSession {
   minutes: number;
   weightKg: number | null;
   kcal: number | null;
+  avgHr: number | null;
+  machineKm: number | null;
+  machineKcal: number | null;
   startedAt: string;
   localDate: string;
 }
@@ -47,6 +56,9 @@ interface Row {
   minutes: number;
   weight_kg: number | null;
   kcal: number | null;
+  avg_hr: number | null;
+  machine_km: number | null;
+  machine_kcal: number | null;
   started_at: string;
   local_date: string;
 }
@@ -58,6 +70,9 @@ const map = (r: Row): CardioSession => ({
   minutes: r.minutes,
   weightKg: r.weight_kg,
   kcal: r.kcal,
+  avgHr: r.avg_hr ?? null,
+  machineKm: r.machine_km ?? null,
+  machineKcal: r.machine_kcal ?? null,
   startedAt: r.started_at,
   localDate: r.local_date,
 });
@@ -71,7 +86,10 @@ export interface LogCardioResult {
   xp: AwardResult;
 }
 
-/** Guarda una sesión de caminadora (terminada ahora) y da su XP si dura ≥10 min. */
+/**
+ * Guarda una sesión de caminadora terminada en `now` (o «ayer» si el que llama pasa esa hora)
+ * y da su XP si dura ≥10 min.
+ */
 export async function logCardio(db: Db, profileId: string, input: CardioInput, now: Date = new Date()): Promise<LogCardioResult> {
   const v = cardioInputSchema.parse(input);
   const weightKg = await cardioWeight(db, profileId, now);
@@ -80,9 +98,11 @@ export async function logCardio(db: Db, profileId: string, input: CardioInput, n
   const startedAt = new Date(now.getTime() - v.minutes * 60_000).toISOString();
   const ts = nowIso();
   await db.runAsync(
-    `INSERT INTO cardio_sessions (id, profile_id, mode, speed_kmh, incline_pct, minutes, weight_kg, kcal, started_at, local_date, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, profileId, v.mode, v.speedKmh, v.inclinePct, v.minutes, weightKg, kcal, startedAt, localDateKey(now), ts, ts],
+    `INSERT INTO cardio_sessions (id, profile_id, mode, speed_kmh, incline_pct, minutes, weight_kg, kcal, avg_hr, machine_km, machine_kcal,
+       started_at, local_date, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [id, profileId, v.mode, v.speedKmh, v.inclinePct, v.minutes, weightKg, kcal, v.avgHr ?? null, v.machineKm ?? null, v.machineKcal ?? null,
+      startedAt, localDateKey(now), ts, ts],
   );
   const xp: AwardResult =
     v.minutes >= CARDIO_MIN_MINUTES
@@ -120,6 +140,21 @@ export async function cardioMinutes7d(db: Db, profileId: string, now: Date = new
     [profileId, from, now.toISOString()],
   );
   return r?.m ?? 0;
+}
+
+/** Minutos de caminadora en la semana ISO actual (lunes a domingo), que es lo que cuenta para RES. */
+export async function cardioMinutesThisWeek(db: Db, profileId: string, now: Date = new Date()): Promise<number> {
+  const rows = await db.getAllAsync<{ minutes: number; started_at: string }>(
+    `SELECT minutes, started_at FROM cardio_sessions WHERE profile_id = ? AND deleted_at IS NULL AND started_at > ? AND started_at <= ?`,
+    [profileId, new Date(now.getTime() - 8 * 86_400_000).toISOString(), now.toISOString()],
+  );
+  const week = isoWeekStart(now);
+  return rows.filter((r) => isoWeekStart(new Date(r.started_at)) === week).reduce((a, r) => a + r.minutes, 0);
+}
+
+/** Hora usada al registrar una sesión de «ayer»: misma hora, un día antes. */
+export function yesterdayOf(now: Date = new Date()): Date {
+  return new Date(now.getTime() - 86_400_000);
 }
 
 /** Línea lista para copiar en Fitia. */

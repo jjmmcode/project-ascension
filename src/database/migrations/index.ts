@@ -7,6 +7,7 @@ import { m006Penance } from './006_penance';
 import { m007Cardio } from './007_cardio';
 import { m008AssistanceFix } from './008_assistance_fix';
 import { m009SessionOrder } from './009_session_order';
+import { m010CardioMachine } from './010_cardio_machine';
 
 export interface Migration {
   /** Entero creciente, sin huecos. Nunca modificar una migración ya publicada: crear una nueva. */
@@ -15,4 +16,4 @@ export interface Migration {
   statements: string[];
 }
 
-export const MIGRATIONS: Migration[] = [m001Initial, m002LoadModes, m003PlanAndProfile, m004ExerciseSwap, m005WorkoutEnergy, m006Penance, m007Cardio, m008AssistanceFix, m009SessionOrder];
+export const MIGRATIONS: Migration[] = [m001Initial, m002LoadModes, m003PlanAndProfile, m004ExerciseSwap, m005WorkoutEnergy, m006Penance, m007Cardio, m008AssistanceFix, m009SessionOrder, m010CardioMachine];

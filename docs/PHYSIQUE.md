@@ -26,7 +26,12 @@ Con «reducir movimiento» se muestra el estado final.
 Código: `src/features/attributes/engine.ts` (puro) y `src/services/attributes.ts`.
 - FUE, VOL, DIS, NÚC, RES, VIT. Cada nivel desde el 2 da 3 puntos, repartidos automáticamente con los hechos del
   tramo entre niveles: subida de rank (peso 3) y récord de 1RM estimado (2) → FUE; músculo que llega a 10 series en la
-  semana (2) → VOL; semana del plan completa (3) y sesión del plan (1) → DIS; sesión con ≥3 series de core (2) → NÚC.
+  semana (2) → VOL; sesión con ≥3 series de core (2) → NÚC; caminadora (ver CARDIO.md) → RES.
+  DIS mide constancia semanal, no días fijos: cada día distinto con ≥3 series (plan o libre) (1); llegar a meta − 1
+  días en la semana (1) y a la meta, 4 días cualesquiera (3); fin de semana activo, fuerza o ≥10 min de cardio (2);
+  racha de semanas cumplidas a las 2 y luego cada 4 (2), con un comodín: fallar una semana no la rompe, fallar dos
+  seguidas sí. Base: Lally et al. 2010 (saltarse un día no frena el hábito) y Silverman y Barasch 2023 (rachas
+  reparables evitan el abandono).
   Máximo 2 puntos del mismo atributo por nivel si hay alternativas; las subidas de rank no usadas pasan al siguiente.
   Sin hechos: refuerzo del atributo más trabajado o Disciplina. Todo se recalcula desde el historial (retroactivo).
 - Pérdida: puntos con músculo (FUE, VOL, NÚC) quedan perdidos si ese músculo pasa >6 semanas sin entrenarse;
