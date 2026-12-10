@@ -239,6 +239,12 @@ const EXTRA: Array<{ record: EverkineticRecord; imagesFrom: string | null; image
     imagesFrom: '0004',
     imageNote: 'Ilustración de referencia: press militar con barra. En la Smith la barra va guiada por rieles y se traba girando las muñecas.',
   },
+  {
+    record: { ...core('9325', 'seated-bent-over-rear-delt-raise-dumbbell', 'Seated Bent-Over Rear Delt Raise: Dumbbell', ['deltoid'], ['trapezius']), equipment: ['dumbbells', 'flat bench'] },
+    imagesFrom: '0032',
+    imageNote:
+      'Ilustración de referencia: elevaciones posteriores inclinado con la cabeza apoyada. Sentado, el torso queda inclinado sobre los muslos y el movimiento de brazos es el mismo.',
+  },
   // Alternativas de agarre sin el kit (10-12-2026).
   {
     record: { ...core('9319', 'dumbbell-finger-curl', 'Finger Curl: Dumbbell', ['forearm'], []), equipment: ['dumbbell', 'bench'] },

@@ -61,6 +61,7 @@ export const STANDARDS: Record<string, Standard> = {
   'ek-0004': load('approx', 0.35, 0.55, 0.8, 1.05, 1.35), // press militar con barra
   'ek-0018': load('approx', 0.06, 0.11, 0.17, 0.25, 0.33), // elevaciones laterales (por mano)
   'ek-0035': load('approx', 0.05, 0.09, 0.14, 0.2, 0.27), // posteriores en polea
+  'ek-9325': load('approx', 0.05, 0.09, 0.14, 0.2, 0.27), // posteriores sentado con mancuernas (por mano, igual que la polea)
   'ek-9308': load('approx', 0.07, 0.13, 0.2, 0.3, 0.39), // elevación frontal con disco
   'ek-9309': load('approx', 0.15, 0.3, 0.55, 0.8, 1.15), // extensión sobre la cabeza en polea (Strength Level, hombres)
   // Antebrazo

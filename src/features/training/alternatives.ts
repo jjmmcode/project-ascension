@@ -18,6 +18,9 @@ export const CURATED_ALTERNATIVES: Record<string, string[]> = {
   'ek-9321': ['ek-9318', 'ek-0257'],
   'ek-9320': ['ek-9322', 'ek-9317'],
   'ek-9322': ['ek-9320', 'ek-9317'],
+  // Elevaciones posteriores: polea ↔ mancuernas
+  'ek-0035': ['ek-9325', 'ek-0032', 'ek-0023'],
+  'ek-9325': ['ek-0035', 'ek-0032', 'ek-0023'],
 };
 
 export interface Alternative {

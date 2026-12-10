@@ -378,6 +378,21 @@ export const ES: Record<string, SpanishText> = {
       'Espalda apoyada en el respaldo, sin arquear la zona lumbar.',
     ],
   },
+  '9325': {
+    name: 'Elevaciones posteriores sentado con mancuernas',
+    summary: 'Versión con mancuernas de las elevaciones posteriores en polea: deltoides posterior y parte alta de la espalda.',
+    steps: [
+      'Siéntate en el borde de un banco plano con los pies juntos y una mancuerna ligera en cada mano.',
+      'Inclina el torso hacia adelante hasta casi apoyar el pecho en los muslos, con la espalda recta; las mancuernas cuelgan detrás de los tobillos, palmas enfrentadas.',
+      'Con los codos un poco doblados, abre los brazos hacia los lados hasta la altura de los hombros, llevando los codos hacia afuera.',
+      'Mantén un instante apretando la parte de atrás de los hombros y baja despacio.',
+    ],
+    tips: [
+      'Peso ligero: si el torso se levanta o balanceas, es demasiado.',
+      'No juntes los omóplatos con fuerza; el trabajo es del deltoides posterior, no del trapecio.',
+      'Equivale a la versión en polea: si la polea está ocupada, haz esta con las mismas series y repeticiones.',
+    ],
+  },
   '9319': {
     name: 'Curl de dedos con mancuerna',
     summary: 'Abrir y cerrar la mano con la mancuerna: fuerza de agarre de aplastamiento, como el hand grip pero con mancuerna.',
