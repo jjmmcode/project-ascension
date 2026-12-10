@@ -3,7 +3,6 @@ import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { Ionicons } from '@expo/vector-icons';
-import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { AppText, Button, Card, ChoiceChips, Screen, TextField } from '@/components/ui';
 import { LevelUpOverlay, type LevelUpEvent } from '@/components/game/LevelUpOverlay';
@@ -15,7 +14,6 @@ import {
   cardioMinutesThisWeek,
   cardioWeight,
   deleteCardio,
-  fitiaLine,
   listCardio,
   logCardio,
   WEEKLY_CARDIO_MINUTES,
@@ -53,7 +51,6 @@ export default function CardioScreen() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<LogCardioResult | null>(null);
   const [celebrate, setCelebrate] = useState<LevelUpEvent | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const load = useCallback(async () => {
     if (!profile) return;
@@ -123,7 +120,6 @@ export default function CardioScreen() {
         });
       } else void playSound('session_done');
       setResult(r);
-      setCopied(false);
       setSpeed('');
       setIncline('');
       setMinutes('');
@@ -138,12 +134,6 @@ export default function CardioScreen() {
     } finally {
       setBusy(false);
     }
-  };
-
-  const copy = async (text: string) => {
-    await Clipboard.setStringAsync(text);
-    setCopied(true);
-    void Haptics.selectionAsync();
   };
 
   const remove = (c: CardioSession) =>
@@ -178,20 +168,10 @@ export default function CardioScreen() {
                 ? `Menos de ${CARDIO_MIN_MINUTES} min: se guarda, pero no da XP.`
                 : 'Cuenta para tu Resistencia (RES) y el eje Cardio.'}
           </AppText>
-          <View style={styles.fitia}>
-            <AppText variant="label" color={colors.textFaint}>
-              Para Fitia
-            </AppText>
-            <AppText variant="body" selectable>
-              {fitiaLine(result.session)}
-            </AppText>
-            <Button
-              label={copied ? 'Copiado' : 'Copiar'}
-              icon={copied ? 'checkmark' : 'copy-outline'}
-              variant="ghost"
-              onPress={() => void copy(fitiaLine(result.session))}
-            />
-          </View>
+          <AppText variant="caption" color={colors.textFaint}>
+            Solo de referencia: no lo registres en Fitia. Tu nivel de actividad allí ya incluye el cardio; si lo sumas, Fitia sube tu
+            meta y cuenta el ejercicio dos veces.
+          </AppText>
         </Card>
       ) : null}
 
@@ -265,7 +245,7 @@ export default function CardioScreen() {
           Kcal netas (sin el gasto en reposo) con las ecuaciones del ACSM y tu último peso
           {weight ? ` (${formatNumber(weight)} kg)` : ''}. Suponen que no te agarras de las barras: agarrarse hace que el número
           real sea menor. Las kcal de la máquina se guardan como referencia: suelen salir más altas que las reales (en mediciones con
-          analizador de oxígeno, alrededor de un 20 %), por eso la app usa su propio cálculo para Fitia.
+          analizador de oxígeno, alrededor de un 20 %), por eso la app muestra su propio cálculo.
         </AppText>
       </Card>
 
@@ -296,9 +276,6 @@ export default function CardioScreen() {
                   {c.machineKcal != null ? ` · máquina ${formatNumber(c.machineKcal, 0)} kcal` : ''}
                 </AppText>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Copiar para Fitia" onPress={() => void copy(fitiaLine(c))} style={styles.iconBtn}>
-                <Ionicons name="copy-outline" size={18} color={colors.textMuted} />
-              </Pressable>
             </Pressable>
           ))}
           <AppText variant="caption" color={colors.textFaint}>
@@ -322,7 +299,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   preview: { gap: 4 },
-  fitia: { gap: 4, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.surface },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: MIN_TOUCH },
   flex: { flex: 1, gap: 2 },
 });

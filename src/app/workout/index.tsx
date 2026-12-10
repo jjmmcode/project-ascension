@@ -354,11 +354,9 @@ function EnergyCard({ result }: { result: FinishResult }) {
         </AppText>
       ) : null}
       <View style={styles.fitia}>
-        <AppText variant="label" color={colors.textFaint}>
-          Para Fitia
-        </AppText>
-        <AppText variant="heading" selectable>
-          Entrenamiento con pesas · {energy.minutes} min · ≈ {formatNumber(energy.kcal, 0)} kcal
+        <AppText variant="caption" color={colors.textMuted}>
+          Solo de referencia: no lo registres en Fitia. Tu nivel de actividad allí ya incluye tus entrenamientos; si lo sumas,
+          Fitia sube tu meta y cuenta el ejercicio dos veces.
         </AppText>
       </View>
       <AppText variant="caption" color={colors.textFaint}>
