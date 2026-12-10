@@ -134,7 +134,7 @@ const core = (id: string, slug: string, title: string, primary: string[], second
 });
 
 /** Ejercicios que se registran por tiempo (segundos) en vez de repeticiones. */
-const TIME_IDS = new Set(['0113', '9304', '9311']);
+const TIME_IDS = new Set(['0113', '9304', '9311', '9320', '9322']);
 
 const EXTRA: Array<{ record: EverkineticRecord; imagesFrom: string | null; imageNote: string; loadMode?: LoadMode }> = [
   {
@@ -226,6 +226,28 @@ const EXTRA: Array<{ record: EverkineticRecord; imagesFrom: string | null; image
     record: { ...core('9318', 'finger-extension-band', 'Finger Extension (Band)', ['forearm'], []), equipment: ['resistance band'] },
     imagesFrom: null,
     imageNote: 'Sin ilustración en la biblioteca: guíate por los pasos y el mapa muscular.',
+  },
+  // Alternativas de agarre sin el kit (10-12-2026).
+  {
+    record: { ...core('9319', 'dumbbell-finger-curl', 'Finger Curl: Dumbbell', ['forearm'], []), equipment: ['dumbbell', 'bench'] },
+    imagesFrom: null,
+    imageNote: 'Sin ilustración en la biblioteca: guíate por los pasos y el mapa muscular.',
+  },
+  {
+    record: { ...core('9320', 'dumbbell-farmers-hold', "Farmer's Hold / Walk: Dumbbell", ['forearm'], ['trapezius', 'abdominals']), equipment: ['dumbbell'] },
+    imagesFrom: null,
+    imageNote: 'Sin ilustración en la biblioteca: guíate por los pasos y el mapa muscular.',
+  },
+  {
+    record: { ...core('9321', 'reverse-wrist-curl-dumbbell', 'Reverse Wrist Curl: Dumbbell', ['forearm'], []), equipment: ['dumbbell', 'bench'] },
+    imagesFrom: null,
+    imageNote: 'Sin ilustración en la biblioteca: guíate por los pasos y el mapa muscular.',
+  },
+  {
+    record: { ...core('9322', 'dead-hang', 'Dead Hang', ['forearm'], ['latissimus dorsi', 'deltoid']), equipment: ['pull-up bar'] },
+    imagesFrom: '0087',
+    imageNote: 'Ilustración de referencia: dominada. En el colgado solo te cuelgas con los brazos estirados, sin subir.',
+    loadMode: 'bodyweight',
   },
   // Pedido por el usuario el 07-12-2026.
   {

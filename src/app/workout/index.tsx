@@ -756,6 +756,18 @@ export default function WorkoutSessionScreen() {
                 {target.notes ? ` · ${target.notes}` : ''}
               </AppText>
             ) : null}
+            {list.every((x) => !x.completed) ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Ver alternativas para ${list[0]!.exerciseName}`}
+                hitSlop={8}
+                onPress={() => router.push({ pathname: '/workout/add', params: { swap: exerciseId } })}
+              >
+                <AppText variant="caption" color={colors.violet}>
+                  ¿No tienes el equipo o está ocupado? Ver alternativas ›
+                </AppText>
+              </Pressable>
+            ) : null}
             {list[0]!.loadMode === 'external' ? (
               <View style={styles.chipRow}>
                 <Pressable

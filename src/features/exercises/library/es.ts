@@ -348,6 +348,64 @@ export const ES: Record<string, SpanishText> = {
       'Combínalo siempre con la extensión de dedos con banda para no desbalancear la mano.',
     ],
   },
+  '9319': {
+    name: 'Curl de dedos con mancuerna',
+    summary: 'Abrir y cerrar la mano con la mancuerna: fuerza de agarre de aplastamiento, como el hand grip pero con mancuerna.',
+    steps: [
+      'Siéntate con el antebrazo apoyado en el muslo o en el banco, la palma hacia arriba y la muñeca fuera del borde.',
+      'Abre los dedos y deja que la mancuerna ruede hasta la punta de los dedos, sin soltarla.',
+      'Ciérrala de nuevo apretando fuerte y, al final, flexiona un poco la muñeca.',
+      'Baja controlando. Haz todas las repeticiones con una mano y luego con la otra.',
+    ],
+    tips: [
+      'Sustituto del hand grip cuando no lo tienes a mano.',
+      'Peso medio: los dedos se cansan antes que la muñeca.',
+      'El antebrazo no se mueve; solo trabajan los dedos y la muñeca.',
+    ],
+  },
+  '9320': {
+    name: 'Sostén / paseo del granjero con mancuernas',
+    summary: 'Sostener mancuernas pesadas, quieto o caminando: agarre, antebrazos, trapecio y core.',
+    steps: [
+      'Toma una mancuerna pesada en cada mano con agarre firme, en el centro del mango.',
+      'Párate derecho: hombros atrás y abajo, abdomen firme y muñecas rectas.',
+      'Aguanta el tiempo de la serie sin dejar que se abran los dedos. Si hay espacio, camina con pasos cortos y controlados.',
+      'Deja las mancuernas en el suelo doblando las rodillas, con la espalda recta.',
+    ],
+    tips: [
+      'Anota el peso de UNA mancuerna y los segundos.',
+      'Que no se balanceen las mancuernas ni te inclines hacia un lado.',
+      'Cuando aguantes 45 s cómodo en todas las series, sube el peso.',
+    ],
+  },
+  '9321': {
+    name: 'Curl de muñeca invertido con mancuerna',
+    summary: 'Extensores de la muñeca (cara externa del antebrazo): equilibran el agarre, como la banda de dedos.',
+    steps: [
+      'Siéntate con el antebrazo apoyado en el muslo, la palma hacia abajo y la muñeca fuera de la rodilla.',
+      'Deja bajar la mancuerna doblando la muñeca hacia abajo.',
+      'Sube la mano doblando solo la muñeca, lo más alto que puedas, y mantén un instante.',
+      'Baja despacio.',
+    ],
+    tips: [
+      'Mucho menos peso que en el curl de muñeca normal: los extensores son más débiles.',
+      'Sustituto de la extensión de dedos con banda: los dos trabajan la cara externa del antebrazo.',
+    ],
+  },
+  '9322': {
+    name: 'Colgarse de la barra (dead hang)',
+    summary: 'Colgarse de una barra con los brazos estirados: resistencia de agarre y descompresión de hombros.',
+    steps: [
+      'Toma la barra de dominadas con agarre prono, a la anchura de los hombros.',
+      'Cuélgate con los brazos estirados y los pies sin tocar el suelo.',
+      'Mantén los hombros un poco activos (no totalmente sueltos) y respira normal.',
+      'Aguanta el tiempo de la serie y baja con cuidado.',
+    ],
+    tips: [
+      'Opción sin equipo cuando no tienes el hand grip: solo necesitas una barra.',
+      'Si es muy fácil, cuélgate de una toalla o agrega lastre.',
+    ],
+  },
   '9318': {
     name: 'Extensión de dedos con banda',
     summary: 'Abrir los dedos contra una banda elástica: trabaja los extensores y equilibra el trabajo de agarre.',
