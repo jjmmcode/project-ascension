@@ -227,6 +227,18 @@ const EXTRA: Array<{ record: EverkineticRecord; imagesFrom: string | null; image
     imagesFrom: null,
     imageNote: 'Sin ilustración en la biblioteca: guíate por los pasos y el mapa muscular.',
   },
+  // Pedidos por el usuario el 10-12-2026.
+  {
+    record: { ...core('9323', 'machine-shoulder-press-selectorized', 'Machine Shoulder Press (Selectorized)', ['deltoid'], ['triceps brachii']), equipment: ['machine'] },
+    imagesFrom: '0004',
+    imageNote:
+      'Ilustración de referencia: press militar con barra. En la máquina de selector eliges el peso con el pasador y empujas dos asas por un recorrido fijo.',
+  },
+  {
+    record: { ...core('9324', 'smith-machine-shoulder-press', 'Shoulder Press: Smith Machine', ['deltoid'], ['triceps brachii']), equipment: ['smith machine'] },
+    imagesFrom: '0004',
+    imageNote: 'Ilustración de referencia: press militar con barra. En la Smith la barra va guiada por rieles y se traba girando las muñecas.',
+  },
   // Alternativas de agarre sin el kit (10-12-2026).
   {
     record: { ...core('9319', 'dumbbell-finger-curl', 'Finger Curl: Dumbbell', ['forearm'], []), equipment: ['dumbbell', 'bench'] },

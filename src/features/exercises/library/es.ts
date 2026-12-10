@@ -348,6 +348,36 @@ export const ES: Record<string, SpanishText> = {
       'Combínalo siempre con la extensión de dedos con banda para no desbalancear la mano.',
     ],
   },
+  '9323': {
+    name: 'Press militar en máquina (selector)',
+    summary: 'Press vertical en máquina con pila de placas y pasador: hombro (deltoides) y tríceps con la espalda apoyada.',
+    steps: [
+      'Ajusta el asiento para que las asas queden a la altura de los hombros, con los codos doblados a unos 90°.',
+      'Pon el pasador en el peso que quieres y siéntate con la espalda pegada al respaldo y los pies firmes.',
+      'Empuja las asas hacia arriba hasta casi extender los brazos, sin bloquear los codos.',
+      'Baja controlando hasta que las asas queden a la altura de los hombros, sin dejar que las placas choquen.',
+    ],
+    tips: [
+      'Anota el peso que marca la pila de placas.',
+      'No arquees la zona lumbar: la espalda queda apoyada todo el tiempo.',
+      'Más fácil de aprender que con barra: buena opción para llegar cerca del fallo con seguridad.',
+    ],
+  },
+  '9324': {
+    name: 'Press militar en máquina Smith',
+    summary: 'Press militar con la barra guiada por rieles: hombro (deltoides) y tríceps, más estable que con barra libre.',
+    steps: [
+      'Pon un banco con respaldo vertical bajo la barra, de modo que la barra baje justo delante de tu cara.',
+      'Toma la barra un poco más ancha que los hombros y destrábala girando las muñecas.',
+      'Bájala controlando hasta la altura del mentón o la parte alta del pecho.',
+      'Empuja hacia arriba hasta casi extender los brazos y vuelve a trabarla al terminar.',
+    ],
+    tips: [
+      'Anota solo los discos; la barra de la Smith suele estar contrapesada y varía según la máquina.',
+      'Ajusta los topes de seguridad un poco por debajo del punto más bajo.',
+      'Espalda apoyada en el respaldo, sin arquear la zona lumbar.',
+    ],
+  },
   '9319': {
     name: 'Curl de dedos con mancuerna',
     summary: 'Abrir y cerrar la mano con la mancuerna: fuerza de agarre de aplastamiento, como el hand grip pero con mancuerna.',
@@ -1034,7 +1064,7 @@ export const ES: Record<string, SpanishText> = {
     tips: ["Solo se mueven las muñecas; los antebrazos quedan apoyados.", "Peso ligero y recorrido completo."],
   },
   '9307': {
-    name: "Press de hombro en máquina (discos)",
+    name: "Press militar en máquina (discos)",
     summary: "Press vertical en máquina de palanca cargada con discos: hombro (deltoides) y tríceps con la espalda apoyada.",
     steps: [
       "Ajusta el asiento para que las asas queden a la altura de los hombros con los codos doblados a unos 90°.",
