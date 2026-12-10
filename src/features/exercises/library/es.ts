@@ -408,6 +408,21 @@ export const ES: Record<string, SpanishText> = {
       'Anota el peso de UNA mancuerna.',
     ],
   },
+  '9327': {
+    name: 'Curl de muñeca de pie en dos direcciones',
+    summary: 'De pie con los brazos colgando: la muñeca va hacia adelante y hacia atrás en cada repetición. Trabaja flexores (cara interna) y extensores (cara externa) del antebrazo.',
+    steps: [
+      'De pie, espalda recta, con una mancuerna en cada mano y los brazos estirados colgando a los lados, palmas hacia adelante.',
+      'Flexiona las muñecas llevando las mancuernas hacia adelante y arriba, sin doblar los codos.',
+      'Baja pasando por el centro y sigue hacia atrás: extiende las muñecas llevando el dorso de la mano hacia atrás.',
+      'Vuelve al centro. Ida y vuelta cuenta como una repetición.',
+    ],
+    tips: [
+      'Peso ligero: la extensión (hacia atrás) es mucho más débil que la flexión.',
+      'Los brazos quietos; si se mueven los hombros o los codos, baja el peso.',
+      'Anota el peso de UNA mancuerna y las repeticiones de ida y vuelta.',
+    ],
+  },
   '9319': {
     name: 'Curl de dedos con mancuerna',
     summary: 'Abrir y cerrar la mano con la mancuerna: fuerza de agarre de aplastamiento, como el hand grip pero con mancuerna.',

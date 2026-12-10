@@ -250,6 +250,11 @@ const EXTRA: Array<{ record: EverkineticRecord; imagesFrom: string | null; image
     imagesFrom: null,
     imageNote: 'Sin ilustración en la biblioteca: guíate por los pasos y el mapa muscular.',
   },
+  {
+    record: { ...core('9327', 'standing-two-way-wrist-curl-dumbbell', 'Standing Two-Way Wrist Curl (Flexion + Extension): Dumbbell', ['forearm'], []), equipment: ['dumbbells'] },
+    imagesFrom: null,
+    imageNote: 'Sin ilustración en la biblioteca: guíate por los pasos y el mapa muscular.',
+  },
   // Alternativas de agarre sin el kit (10-12-2026).
   {
     record: { ...core('9319', 'dumbbell-finger-curl', 'Finger Curl: Dumbbell', ['forearm'], []), equipment: ['dumbbell', 'bench'] },
