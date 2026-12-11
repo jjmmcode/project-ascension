@@ -23,6 +23,9 @@ export const CURATED_ALTERNATIVES: Record<string, string[]> = {
   // Elevaciones posteriores: polea ↔ mancuernas
   'ek-0035': ['ek-9325', 'ek-0032', 'ek-0023'],
   'ek-9325': ['ek-0035', 'ek-0032', 'ek-0023'],
+  // Gemelos: prensa de gemelos ↔ gemelos de pie / sentado en máquina
+  'ek-9328': ['ek-0282', 'ek-0279'],
+  'ek-0282': ['ek-9328', 'ek-0279'],
 };
 
 export interface Alternative {

@@ -80,7 +80,7 @@ export const STANDARDS: Record<string, Standard> = {
 };
 
 /** Máquinas de palanca cargadas con discos: no comparables con tablas. */
-export const NO_STANDARD_IDS = new Set(['ek-9307', 'ek-9323', 'ek-9324', 'ek-9326', 'ek-9327']);
+export const NO_STANDARD_IDS = new Set(['ek-9307', 'ek-9323', 'ek-9324', 'ek-9326', 'ek-9327', 'ek-9328']);
 
 export function standardFor(libraryId: string): Standard | null {
   if (NO_STANDARD_IDS.has(libraryId)) return null;

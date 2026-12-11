@@ -255,6 +255,12 @@ const EXTRA: Array<{ record: EverkineticRecord; imagesFrom: string | null; image
     imagesFrom: null,
     imageNote: 'Sin ilustración en la biblioteca: guíate por los pasos y el mapa muscular.',
   },
+  // Pedido por el usuario el 11-12-2026 (Cybex Eagle NX Calf).
+  {
+    record: { ...core('9328', 'machine-calf-press-seated-extended', 'Calf Press Machine (Seated, Legs Extended)', ['gastrocnemius', 'soleus'], []), equipment: ['machine'] },
+    imagesFrom: null,
+    imageNote: 'Sin ilustración en la biblioteca: guíate por los pasos y el mapa muscular. Es la máquina «Calf» de Cybex Eagle NX.',
+  },
   // Alternativas de agarre sin el kit (10-12-2026).
   {
     record: { ...core('9319', 'dumbbell-finger-curl', 'Finger Curl: Dumbbell', ['forearm'], []), equipment: ['dumbbell', 'bench'] },

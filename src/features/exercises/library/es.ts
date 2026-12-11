@@ -423,6 +423,21 @@ export const ES: Record<string, SpanishText> = {
       'Anota el peso de UNA mancuerna y las repeticiones de ida y vuelta.',
     ],
   },
+  '9328': {
+    name: 'Prensa de gemelos en máquina (sentado, piernas estiradas)',
+    summary: 'Máquina de gemelos sentado con las piernas casi estiradas (Cybex Eagle NX «Calf»): empujas la plataforma con la punta de los pies.',
+    steps: [
+      'Ajusta el asiento para que, con la punta de los pies en la plataforma, las rodillas queden apenas flexionadas y los pies separados al ancho de la cadera.',
+      'Agarra las manijas y apoya bien la espalda.',
+      'Empuja la plataforma con la bola del pie, estirando el tobillo lo más que puedas, y mantén un instante arriba.',
+      'Vuelve despacio dejando que el talón baje hasta sentir estiramiento en la pantorrilla.',
+    ],
+    tips: [
+      'Rodillas quietas y casi estiradas: el movimiento es solo del tobillo.',
+      'Recorrido completo y pausa abajo; los rebotes quitan trabajo al gemelo.',
+      'La pila de peso marca lb y kg: si anotas el número de lb, cambia el ejercicio a lb con el botón «pasar a lb».',
+    ],
+  },
   '9319': {
     name: 'Curl de dedos con mancuerna',
     summary: 'Abrir y cerrar la mano con la mancuerna: fuerza de agarre de aplastamiento, como el hand grip pero con mancuerna.',
