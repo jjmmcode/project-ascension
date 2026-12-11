@@ -19,6 +19,7 @@ import { findOption } from '@/features/training/exerciseOptions';
 import { getLibraryExercise } from '@/features/exercises/library';
 import { sessionSuggestions, sessionTargets } from '@/services/plan';
 import type { Suggestion } from '@/features/training/progression';
+import { compareExercise, compareSet, previousFor, OVERLOAD_XP_CAP, type SetComparison, type ExerciseOverload } from '@/features/training/overload';
 import { RestTimer, restSecondsFor } from '@/features/training/RestTimer';
 import { computePhysique } from '@/services/physique';
 import { rankUps } from '@/features/physique/physique';
@@ -64,9 +65,25 @@ interface SetRowProps {
   barKg?: number | null;
   /** Unidad en que se anota y muestra el peso (se guarda siempre en kg). */
   unit?: WeightUnit;
+  /** Misma serie de la última vez que hiciste el ejercicio (sobrecarga progresiva). */
+  prev?: WorkoutSet;
 }
 
-function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = null, unit: unitProp = 'kg' }: SetRowProps) {
+/** Texto del indicador de sobrecarga; null si bajó (no se marca en rojo). */
+function overloadText(c: SetComparison, set: WorkoutSet, unit: WeightUnit): string | null {
+  const reps = (n: number) => `${n > 0 ? '+' : ''}${n} rep${Math.abs(n) === 1 ? '' : 's'}`;
+  if (c.kind === 'same') return '= igual que la última vez';
+  if (c.kind === 'down') return null;
+  if (c.loadDeltaKg > 0.05) {
+    const amount = formatNumber(set.loadMode === 'assisted' ? c.loadDeltaKg : toUnit(c.loadDeltaKg, unit)!, 2);
+    const loadPart = set.loadMode === 'assisted' ? `↑ −${amount} kg de asistencia` : `↑ +${amount} ${unit}`;
+    const extra = set.exerciseType === 'time' ? (c.secondsDelta > 0 ? ` · +${c.secondsDelta} s` : '') : c.repsDelta > 0 ? ` · ${reps(c.repsDelta)}` : '';
+    return `${loadPart}${extra}`;
+  }
+  return set.exerciseType === 'time' ? `↑ +${c.secondsDelta} s` : `↑ ${reps(c.repsDelta)}`;
+}
+
+function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = null, unit: unitProp = 'kg', prev }: SetRowProps) {
   const db = useSQLiteContext();
   // Dominadas y fondos: cada serie puede ir con lastre (+) o con asistencia (−).
   const canSwitch = set.loadMode === 'bodyweight';
@@ -278,6 +295,17 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
               : 'Registra tu peso de hoy para calcular la carga efectiva'}
           </AppText>
         ) : null}
+        {(() => {
+          if (!set.completed) return null;
+          const c = compareSet(prev, set);
+          const text = c ? overloadText(c, set, unit) : null;
+          if (!c || !text) return null;
+          return (
+            <AppText variant="caption" color={c.kind === 'up' ? colors.success : colors.textFaint} style={styles.effective}>
+              {text}
+            </AppText>
+          );
+        })()}
         {error ? (
           <AppText variant="caption" color={colors.danger}>
             {error}
@@ -285,6 +313,30 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
         ) : null}
       </View>
     </ReanimatedSwipeable>
+  );
+}
+
+/** Resumen de sobrecarga progresiva de un ejercicio frente a la última vez. */
+function overloadSummaryText(r: ExerciseOverload): string {
+  const parts: string[] = [];
+  if (r.volumePct != null && Math.abs(r.volumePct) >= 0.5) parts.push(`${r.volumePct > 0 ? '+' : ''}${formatNumber(r.volumePct, 0)} % de volumen`);
+  if (r.repsDelta) parts.push(`${r.repsDelta > 0 ? '+' : ''}${r.repsDelta} reps en total`);
+  if (r.secondsDelta) parts.push(`${r.secondsDelta > 0 ? '+' : ''}${r.secondsDelta} s en total`);
+  parts.push(`${r.setsUp} serie${r.setsUp === 1 ? '' : 's'} mejor${r.setsUp === 1 ? '' : 'es'}`);
+  return parts.join(' · ');
+}
+
+function OverloadSummary({ result }: { result: ExerciseOverload | null; unitLabel: WeightUnit }) {
+  if (!result) return null;
+  return (
+    <View style={[styles.overload, { borderColor: result.improved ? colors.success : colors.border }]}>
+      <AppText variant="label" color={result.improved ? colors.success : colors.textMuted}>
+        {result.improved ? '↑ Sobrecarga progresiva lograda' : 'Igual o por debajo de la última vez'}
+      </AppText>
+      <AppText variant="caption" color={colors.textFaint}>
+        {result.improved ? `${overloadSummaryText(result)} · +XP al terminar` : 'Sin problema: lo importante es la tendencia de varias semanas.'}
+      </AppText>
+    </View>
   );
 }
 
@@ -442,6 +494,23 @@ function ResultView({
           </AppText>
         </Card>
       ) : null}
+      {result.overload.length ? (
+        <Card title="Sobrecarga progresiva" accent={colors.success}>
+          <AppText variant="heading">
+            {result.overload.filter((o) => o.result.improved).length} de {result.overload.length} ejercicios mejoraron
+          </AppText>
+          {result.overload.map((o) => (
+            <AppText key={o.exerciseId} variant="caption" color={o.result.improved ? colors.success : colors.textFaint}>
+              {o.result.improved ? '↑' : '='} {o.exerciseName}
+              {o.result.improved ? ` · ${overloadSummaryText(o.result)}${o.xp ? ` · +${o.xp} XP` : ''}` : ''}
+            </AppText>
+          ))}
+          <AppText variant="caption" color={colors.textFaint}>
+            Comparado con la última vez que hiciste cada ejercicio. Subir peso o subir repeticiones cuentan igual. Bonus: +10 XP por
+            ejercicio, máximo {OVERLOAD_XP_CAP} al día.
+          </AppText>
+        </Card>
+      ) : null}
       {missionXp > 0 ? (
         <Card title="Misión semanal completada" accent={colors.module.quests}>
           <AppText variant="caption">Reforzaste tu músculo más débil esta semana: +{missionXp} XP.</AppText>
@@ -494,6 +563,7 @@ export default function WorkoutSessionScreen() {
 
   const [barWeights, setBarWeights] = useState<Record<string, number>>({});
   const [units, setUnits] = useState<Record<string, WeightUnit>>({});
+  const [lastByExercise, setLastByExercise] = useState<Map<string, WorkoutSet[]>>(new Map());
   const [barPick, setBarPick] = useState<{ exerciseId: string; name: string } | null>(null);
   const chooseBar = (exerciseId: string, name: string) => setBarPick({ exerciseId, name });
   const load = useCallback(async () => {
@@ -505,6 +575,14 @@ export default function WorkoutSessionScreen() {
     setSuggestions(w ? await sessionSuggestions(db, w) : new Map());
     setBarWeights(await getBarWeights(db, profile.id));
     setUnits(await getUnits(db, profile.id));
+    if (w) {
+      const list = await workoutsRepo.listSets(db, w.id);
+      const ids = [...new Set(list.map((x) => x.exerciseId))];
+      const pairs = await Promise.all(
+        ids.map(async (id) => [id, await workoutsRepo.lastCompletedSets(db, profile.id, id, w.id)] as const),
+      );
+      setLastByExercise(new Map(pairs));
+    } else setLastByExercise(new Map());
   }, [db, profile]);
 
   useFocusEffect(
@@ -812,11 +890,15 @@ export default function WorkoutSessionScreen() {
                 bodyweightKg={bodyweight}
                 barKg={barFor(barWeights, exerciseId)}
                 unit={units[exerciseId] ?? 'kg'}
+                prev={previousFor(lastByExercise.get(exerciseId) ?? [], s.setNumber) as WorkoutSet | undefined}
                 onSaved={() => void load()}
                 onCompleted={startRest}
                 onDelete={(x) => void deleteSet(x)}
               />
             ))}
+            {list.every((x) => x.completed) ? (
+              <OverloadSummary result={compareExercise(lastByExercise.get(exerciseId) ?? [], list)} unitLabel={units[exerciseId] ?? 'kg'} />
+            ) : null}
             <Button
               label="Añadir serie"
               icon="add"
@@ -922,6 +1004,7 @@ function SuggestionLine({
 }
 
 const styles = StyleSheet.create({
+  overload: { borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, gap: 2 },
   flex: { flex: 1 },
   iconBtn: {
     width: MIN_TOUCH,

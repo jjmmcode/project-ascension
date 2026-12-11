@@ -1,0 +1,95 @@
+/**
+ * Sobrecarga progresiva: compara lo que hiciste con la última vez que hiciste el ejercicio.
+ * Subir el peso o subir las repeticiones cuentan igual: dan hipertrofia similar
+ * (Plotkin et al., PeerJ 2022; Chaves et al., 2024). Más peso con menos reps también es progreso:
+ * así empieza la doble progresión. Bajar no se marca en rojo: los días malos existen.
+ */
+import type { LoadMode } from '@/features/training/load';
+
+export interface SetLike {
+  setNumber: number;
+  repetitions: number | null;
+  weightKg: number | null;
+  assistanceKg: number | null;
+  durationSeconds: number | null;
+  loadMode: LoadMode;
+  exerciseType: 'reps' | 'time';
+  completed?: boolean;
+}
+
+export type OverloadKind = 'up' | 'same' | 'down';
+
+export interface SetComparison {
+  kind: OverloadKind;
+  /** Cambio de carga en kg (positivo = más exigente; en asistida, menos asistencia). */
+  loadDeltaKg: number;
+  repsDelta: number;
+  secondsDelta: number;
+}
+
+const EPS = 0.05;
+
+/** Carga "efectiva" comparable: en asistida, menos asistencia es más carga. */
+const load = (s: SetLike) => (s.loadMode === 'assisted' ? -(s.assistanceKg ?? 0) : (s.weightKg ?? 0));
+
+export function compareSet(prev: SetLike | undefined, cur: SetLike): SetComparison | null {
+  if (!prev) return null;
+  const loadDeltaKg = load(cur) - load(prev);
+  const repsDelta = (cur.repetitions ?? 0) - (prev.repetitions ?? 0);
+  const secondsDelta = (cur.durationSeconds ?? 0) - (prev.durationSeconds ?? 0);
+  let kind: OverloadKind;
+  if (loadDeltaKg > EPS) kind = 'up';
+  else if (loadDeltaKg < -EPS) kind = 'down';
+  else if (cur.exerciseType === 'time') kind = secondsDelta > 0 ? 'up' : secondsDelta < 0 ? 'down' : 'same';
+  else kind = repsDelta > 0 ? 'up' : repsDelta < 0 ? 'down' : 'same';
+  return { kind, loadDeltaKg, repsDelta, secondsDelta };
+}
+
+/** Serie de la última vez con el mismo número; si había menos series, la última de esa vez. */
+export function previousFor(last: SetLike[], setNumber: number): SetLike | undefined {
+  return last.find((s) => s.setNumber === setNumber) ?? (last.length ? last[last.length - 1] : undefined);
+}
+
+export interface ExerciseOverload {
+  improved: boolean;
+  setsUp: number;
+  setsDown: number;
+  repsDelta: number;
+  secondsDelta: number;
+  /** Cambio de volumen (peso × reps) en %, solo si ambos tienen peso; null si no aplica. */
+  volumePct: number | null;
+}
+
+const volume = (sets: SetLike[]) => sets.reduce((a, s) => a + (s.weightKg ?? 0) * (s.repetitions ?? 0), 0);
+
+/**
+ * Resumen del ejercicio frente a la última vez (solo series hechas). Mejora si alguna serie subió
+ * y no bajaron más de las que subieron.
+ */
+export function compareExercise(last: SetLike[], current: SetLike[]): ExerciseOverload | null {
+  const done = current.filter((s) => s.completed !== false);
+  if (!last.length || !done.length) return null;
+  let setsUp = 0;
+  let setsDown = 0;
+  for (const s of done) {
+    const c = compareSet(previousFor(last, s.setNumber), s);
+    if (c?.kind === 'up') setsUp++;
+    if (c?.kind === 'down') setsDown++;
+  }
+  const sum = (xs: SetLike[], f: (s: SetLike) => number) => xs.reduce((a, s) => a + f(s), 0);
+  const vPrev = volume(last);
+  const vCur = volume(done);
+  const hasWeight = done[0]!.loadMode === 'external' && vPrev > 0 && vCur > 0;
+  return {
+    improved: setsUp > 0 && setsUp >= setsDown,
+    setsUp,
+    setsDown,
+    repsDelta: sum(done, (s) => s.repetitions ?? 0) - sum(last, (s) => s.repetitions ?? 0),
+    secondsDelta: sum(done, (s) => s.durationSeconds ?? 0) - sum(last, (s) => s.durationSeconds ?? 0),
+    volumePct: hasWeight ? ((vCur - vPrev) / vPrev) * 100 : null,
+  };
+}
+
+/** XP por ejercicio con sobrecarga y tope por sesión (para no premiar forzar peso). */
+export const OVERLOAD_XP = 10;
+export const OVERLOAD_XP_CAP = 50;

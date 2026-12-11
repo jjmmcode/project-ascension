@@ -9,6 +9,7 @@ import { bodyMetricsRepo } from '@/database/repositories/bodyMetrics';
 import { usableBodyweight } from '@/features/training/load';
 import { primaryMuscles } from '@/features/training/muscles';
 import { estimateWorkoutEnergy, volumeLoadKg, type EnergyEstimate } from '@/features/training/energy';
+import { compareExercise, type ExerciseOverload } from '@/features/training/overload';
 
 /** Mínimo para que una sesión cuente como entrenamiento (y dé XP). */
 export const MIN_COMPLETED_SETS = 3;
@@ -22,6 +23,8 @@ export interface FinishResult {
   /** null si no hay peso corporal confirmado de los últimos 30 días. */
   energy: EnergyEstimate | null;
   volumeKg: number;
+  /** Sobrecarga progresiva por ejercicio frente a la última vez (solo los que tenían una vez anterior). */
+  overload: Array<{ exerciseId: string; exerciseName: string; result: ExerciseOverload; xp: number }>;
 }
 
 export class WorkoutValidationError extends Error {}
@@ -62,7 +65,37 @@ export async function finishWorkout(db: Db, workoutId: string, now: Date = new D
         await awardXp(db, { profileId: w.profileId, source: 'comeback', sourceId: workoutId, idempotencyKey: `comeback:${workoutId}`, at: now })
       ).awarded;
     }
-    return { workout: (await workoutsRepo.getById(db, workoutId))!, completedSets, xp, comebackXp, energy, volumeKg: volumeLoadKg(sets) };
+    // Sobrecarga progresiva: +XP por ejercicio que mejora frente a la última vez (con tope diario)
+    const overload: FinishResult['overload'] = [];
+    const byExercise = new Map<string, typeof sets>();
+    for (const s of sets) if (s.completed) byExercise.set(s.exerciseId, [...(byExercise.get(s.exerciseId) ?? []), s]);
+    for (const [exerciseId, current] of byExercise) {
+      const last = await workoutsRepo.lastCompletedSets(db, w.profileId, exerciseId, workoutId);
+      const result = compareExercise(last, current);
+      if (!result) continue;
+      let gained = 0;
+      if (result.improved) {
+        gained = (
+          await awardXp(db, {
+            profileId: w.profileId,
+            source: 'overload',
+            sourceId: `${workoutId}:${exerciseId}`,
+            idempotencyKey: `overload:${workoutId}:${exerciseId}`,
+            at: now,
+          })
+        ).awarded;
+      }
+      overload.push({ exerciseId, exerciseName: current[0]!.exerciseName, result, xp: gained });
+    }
+    return {
+      workout: (await workoutsRepo.getById(db, workoutId))!,
+      completedSets,
+      xp,
+      comebackXp,
+      energy,
+      volumeKg: volumeLoadKg(sets),
+      overload,
+    };
   });
 }
 

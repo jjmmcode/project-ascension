@@ -77,6 +77,22 @@ describe('sesión de entrenamiento', () => {
     expect(await workoutsThisWeek(db, profileId)).toBe(2);
   });
 
+  it('sobrecarga progresiva: +10 XP por ejercicio que mejora frente a la última vez, una vez', async () => {
+    const day1 = new Date('2026-12-07T23:00:00.000Z');
+    const day2 = new Date('2026-12-14T23:00:00.000Z');
+    const w1 = await workoutsRepo.start(db, profileId);
+    for (let i = 0; i < 3; i++) await workoutsRepo.addSet(db, w1.id, curl.id, { repetitions: 10, weightKg: 20, completed: true });
+    const r1 = await finishWorkout(db, w1.id, day1);
+    expect(r1.overload).toEqual([]); // primera vez: nada con qué comparar
+    const w2 = await workoutsRepo.start(db, profileId);
+    for (let i = 0; i < 3; i++) await workoutsRepo.addSet(db, w2.id, curl.id, { repetitions: i === 0 ? 11 : 10, weightKg: 20, completed: true });
+    const r2 = await finishWorkout(db, w2.id, day2);
+    expect(r2.overload).toHaveLength(1);
+    expect(r2.overload[0]!.result.improved).toBe(true);
+    expect(r2.overload[0]!.xp).toBe(10);
+    expect(await totalXp(db, profileId)).toBe(210);
+  });
+
   it('quitar un ejercicio añadido por error borra solo sus series', async () => {
     const row = { ...curl, id: 'tech-dumbbell-row', name: 'Remo con mancuerna' };
     await ensureExercise(db, row);
