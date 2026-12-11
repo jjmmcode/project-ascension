@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { bicepsPoundsToKg, curlsAsTotal, getUnits, migrateBarbellPlates, revertBarbellOutsidePresses } from './barbell';
+import { bicepsPoundsToKg, curlsAsTotal, getUnits, migrateBarbellPlates, poundsFix20261211, revertBarbellOutsidePresses } from './barbell';
 import { LB_IN_KG, type WeightUnit } from '@/features/training/units';
 import type { Db } from '@/database/types';
 import { transaction } from '@/database/transaction';
@@ -197,6 +197,7 @@ async function runPlanUpdates(db: Db, profileId: string): Promise<void> {
   await revertBarbellOutsidePresses(db, profileId);
   await curlsAsTotal(db, profileId);
   await bicepsPoundsToKg(db, profileId);
+  await poundsFix20261211(db, profileId);
 }
 
 const UPDATE_2026_11_20 = 'plan.update.2026-11-20';

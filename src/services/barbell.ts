@@ -197,3 +197,47 @@ export async function bicepsPoundsToKg(db: Db, profileId: string): Promise<{ set
     return result;
   });
 }
+
+// ─── 11-12-2026: peso muerto rumano y curl con barra estaban en libras ──────
+
+const POUNDS_FIX_KEY = 'update.2026-12-11.poundsFix';
+/** Ejercicios que el usuario anotaba en lb creyendo que eran kg (barras con peso marcado en libras). */
+export const POUNDS_FIX_IDS = ['ek-0118', 'ek-0211'];
+
+/**
+ * Convierte de lb a kg las series ya terminadas de esos ejercicios y los deja en lb. La sesión en
+ * curso no se toca (ya se anota en lb). Las series que la corrección de bíceps del 01-12 ya
+ * convirtió se saltan, para no convertir dos veces.
+ */
+export async function poundsFix20261211(db: Db, profileId: string): Promise<{ sets: number; exercises: string[] } | null> {
+  if (await settingsRepo.get(db, profileId, POUNDS_FIX_KEY, migrationSchema)) return null;
+  const biceps = await settingsRepo.get(db, profileId, BICEPS_LB_KEY, migrationSchema);
+  const bicepsAt = biceps
+    ? (await db.getFirstAsync<{ updated_at: string }>('SELECT updated_at FROM settings WHERE profile_id = ? AND key = ?', [profileId, BICEPS_LB_KEY]))
+        ?.updated_at ?? null
+    : null;
+  return transaction(db, async (db) => {
+    const rows = await db.getAllAsync<{ id: string; exercise_id: string; weight_kg: number; started_at: string }>(
+      `SELECT s.id, s.exercise_id, s.weight_kg, w.started_at FROM workout_sets s JOIN workouts w ON w.id = s.workout_id
+       WHERE w.profile_id = ? AND w.status = 'completed' AND w.deleted_at IS NULL AND s.weight_kg IS NOT NULL`,
+      [profileId],
+    );
+    const touched = new Set<string>();
+    let n = 0;
+    for (const r of rows) {
+      const lib = libraryIdOf(r.exercise_id);
+      if (!POUNDS_FIX_IDS.includes(lib)) continue;
+      const alreadyConverted = biceps?.exercises.includes(r.exercise_id) && bicepsAt != null && r.started_at < bicepsAt;
+      if (alreadyConverted) continue;
+      await db.runAsync('UPDATE workout_sets SET weight_kg = ? WHERE id = ?', [Math.round(r.weight_kg * 0.45359237 * 10000) / 10000, r.id]);
+      touched.add(r.exercise_id);
+      n++;
+    }
+    const units = await getUnits(db, profileId);
+    for (const id of [...touched, ...POUNDS_FIX_IDS]) units[id] = 'lb';
+    await settingsRepo.set(db, profileId, UNITS_KEY, unitsSchema, units);
+    const result = { sets: n, exercises: [...touched] };
+    await settingsRepo.set(db, profileId, POUNDS_FIX_KEY, migrationSchema, result);
+    return result;
+  });
+}

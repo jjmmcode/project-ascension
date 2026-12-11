@@ -56,3 +56,56 @@ describe('kg y lb', () => {
     if (s?.kind === 'increase') expect(s.toKg / LB_IN_KG).toBeCloseTo(55, 3);
   });
 });
+
+describe('corrección 11-12: peso muerto rumano y curl con barra en lb', () => {
+  it('convierte solo las series en kg, salta las ya convertidas el 01-12 y no toca la sesión en curso', async () => {
+    const { poundsFix20261211 } = jest.requireActual('@/services/barbell');
+    const db = createTestDb();
+    await migrate(db);
+    const profileId = (await profilesRepo.create(db, { displayName: 'Test', heightCm: 175 })).id;
+    await ensureDefaultPlan(db, profileId);
+    await db.runAsync(`DELETE FROM settings WHERE key LIKE 'update.2026-12-%'`, []);
+    const back = (await templatesRepo.list(db, profileId)).find((t) => t.name === 'Bíceps y espalda')!;
+
+    // Sesión vieja (antes de la corrección de bíceps): el curl ya se convirtió el 01-12
+    const old = await startFromTemplate(db, profileId, back.id);
+    const oldCurl = (await workoutsRepo.listSets(db, old.id)).find((s) => s.exerciseId === 'ek-0211')!;
+    await workoutsRepo.updateSet(db, oldCurl.id, { repetitions: 10, weightKg: 50, completed: true });
+    await db.runAsync(`UPDATE workouts SET status = 'completed', started_at = '2026-11-25T22:00:00.000Z' WHERE id = ?`, [old.id]);
+    await bicepsPoundsToKg(db, profileId);
+    await db.runAsync(`UPDATE settings SET updated_at = '2026-12-01T12:00:00.000Z' WHERE key = 'update.2026-12-01c.bicepsLb'`, []);
+    await db.runAsync(`UPDATE settings SET value = '{}' WHERE key = 'units.byExercise'`, []); // el usuario volvió a kg
+
+    // Sesión posterior anotada en kg por error (curl y rumano con el número de libras)
+    const mid = await startFromTemplate(db, profileId, back.id);
+    const midCurl = (await workoutsRepo.listSets(db, mid.id)).find((s) => s.exerciseId === 'ek-0211')!;
+    await workoutsRepo.updateSet(db, midCurl.id, { repetitions: 10, weightKg: 60, completed: true });
+    const rdlId = 'ek-0118';
+    await db.runAsync(
+      `INSERT INTO workout_sets (id, workout_id, exercise_id, set_number, repetitions, weight_kg, completed) VALUES ('rdl1', ?, ?, 1, 12, 60, 1)`,
+      [mid.id, rdlId],
+    ).catch(async () => {
+      await db.runAsync(`INSERT OR IGNORE INTO exercises (id, name, primary_muscle, load_mode, created_at, updated_at) VALUES (?, 'RDL', 'hamstrings', 'external', '', '')`, [rdlId]);
+      await db.runAsync(`INSERT INTO workout_sets (id, workout_id, exercise_id, set_number, repetitions, weight_kg, completed) VALUES ('rdl1', ?, ?, 1, 12, 60, 1)`, [mid.id, rdlId]);
+    });
+    await db.runAsync(`UPDATE workouts SET status = 'completed', started_at = '2026-12-05T22:00:00.000Z' WHERE id = ?`, [mid.id]);
+
+    // Sesión en curso (ya en lb): no se toca
+    const now = await startFromTemplate(db, profileId, back.id);
+    const nowCurl = (await workoutsRepo.listSets(db, now.id)).find((s) => s.exerciseId === 'ek-0211')!;
+    await workoutsRepo.updateSet(db, nowCurl.id, { repetitions: 10, weightKg: 27.2155, completed: true });
+
+    const r = await poundsFix20261211(db, profileId);
+    expect([...r.exercises].sort()).toEqual(['ek-0118', 'ek-0211']);
+    const w = (id: string) => db.getFirstAsync<{ weight_kg: number }>('SELECT weight_kg FROM workout_sets WHERE id = ?', [id]);
+    expect((await w(oldCurl.id))!.weight_kg).toBeCloseTo(22.6796, 4); // no se convierte dos veces
+    expect((await w(midCurl.id))!.weight_kg).toBeCloseTo(27.2155, 4);
+    expect((await w('rdl1'))!.weight_kg).toBeCloseTo(27.2155, 4);
+    expect((await w(nowCurl.id))!.weight_kg).toBeCloseTo(27.2155, 4);
+    const units = await getUnits(db, profileId);
+    expect(units['ek-0118']).toBe('lb');
+    expect(units['ek-0211']).toBe('lb');
+    expect(await poundsFix20261211(db, profileId)).toBeNull();
+    db.close();
+  });
+});
