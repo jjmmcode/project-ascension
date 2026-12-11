@@ -117,6 +117,34 @@ export async function logCardio(db: Db, profileId: string, input: CardioInput, n
   return { session, xp };
 }
 
+/**
+ * Corrige una sesión ya guardada: recalcula las kcal con el peso que tenía ese día y conserva la
+ * hora en que terminó. Si ahora llega a 10 min y antes no, da la XP que faltaba (una sola vez);
+ * si baja de 10 min, la XP ya ganada se mantiene. Los atributos se recalculan solos desde el historial.
+ */
+export async function updateCardio(db: Db, profileId: string, id: string, input: CardioInput): Promise<LogCardioResult> {
+  const v = cardioInputSchema.parse(input);
+  const old = await db.getFirstAsync<Row>('SELECT * FROM cardio_sessions WHERE id = ? AND profile_id = ? AND deleted_at IS NULL', [id, profileId]);
+  if (!old) throw new Error('La sesión ya no existe');
+  const end = new Date(new Date(old.started_at).getTime() + old.minutes * 60_000);
+  const weightKg = old.weight_kg ?? (await cardioWeight(db, profileId, end));
+  const kcal = weightKg ? Math.round(netKcal({ ...v, weightKg })) : null;
+  const startedAt = new Date(end.getTime() - v.minutes * 60_000).toISOString();
+  await db.runAsync(
+    `UPDATE cardio_sessions SET mode = ?, speed_kmh = ?, incline_pct = ?, minutes = ?, weight_kg = ?, kcal = ?, avg_hr = ?, machine_km = ?,
+       machine_kcal = ?, handrails = ?, started_at = ?, updated_at = ?
+     WHERE id = ? AND profile_id = ?`,
+    [v.mode, v.speedKmh, v.inclinePct, v.minutes, weightKg, kcal, v.avgHr ?? null, v.machineKm ?? null, v.machineKcal ?? null,
+      v.handrails ? 1 : 0, startedAt, nowIso(), id, profileId],
+  );
+  const xp: AwardResult =
+    v.minutes >= CARDIO_MIN_MINUTES
+      ? await awardXp(db, { profileId, source: 'cardio', sourceId: id, idempotencyKey: `cardio:${id}`, at: end })
+      : { awarded: 0, reason: 'ok' };
+  const session = map((await db.getFirstAsync<Row>('SELECT * FROM cardio_sessions WHERE id = ?', [id]))!);
+  return { session, xp };
+}
+
 export async function listCardio(db: Db, profileId: string, limit = 20): Promise<CardioSession[]> {
   const rows = await db.getAllAsync<Row>(
     `SELECT * FROM cardio_sessions WHERE profile_id = ? AND deleted_at IS NULL ORDER BY started_at DESC LIMIT ?`,

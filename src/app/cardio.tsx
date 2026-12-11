@@ -14,6 +14,7 @@ import {
   cardioMinutesThisWeek,
   cardioWeight,
   deleteCardio,
+  updateCardio,
   listCardio,
   logCardio,
   WEEKLY_CARDIO_MINUTES,
@@ -46,6 +47,8 @@ export default function CardioScreen() {
   const [km, setKm] = useState('');
   const [kcalMachine, setKcalMachine] = useState('');
   const [handrails, setHandrails] = useState<'no' | 'yes'>('no');
+  const [editing, setEditing] = useState<CardioSession | null>(null);
+  const [savedEdit, setSavedEdit] = useState(false);
   const [weight, setWeight] = useState<number | null>(null);
   const [recent, setRecent] = useState<CardioSession[]>([]);
   const [week, setWeek] = useState(0);
@@ -100,7 +103,9 @@ export default function CardioScreen() {
     try {
       const xpBefore = useProfileStore.getState().totalXp;
       const before = computeAttributes(await loadAttributeInput(db, profile.id));
-      const r = await logCardio(db, profile.id, parsed.data, when === 'yesterday' ? yesterdayOf() : new Date());
+      const r = editing
+        ? await updateCardio(db, profile.id, editing.id, parsed.data)
+        : await logCardio(db, profile.id, parsed.data, when === 'yesterday' ? yesterdayOf() : new Date());
       const mid = computeAttributes(await loadAttributeInput(db, profile.id));
       const recovered = (await awardRecoveries(db, profile.id, before, mid)).map(toEventPoint);
       const after = computeAttributes(await loadAttributeInput(db, profile.id));
@@ -121,22 +126,42 @@ export default function CardioScreen() {
           recovered,
         });
       } else void playSound('session_done');
+      setSavedEdit(!!editing);
       setResult(r);
-      setSpeed('');
-      setIncline('');
-      setMinutes('');
-      setMode(null);
-      setHr('');
-      setKm('');
-      setKcalMachine('');
-      setHandrails('no');
-      setWhen('today');
+      resetForm();
       await load();
     } catch (e) {
       Alert.alert('No se pudo guardar', e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
+  };
+
+  const resetForm = () => {
+    setSpeed('');
+    setIncline('');
+    setMinutes('');
+    setMode(null);
+    setHr('');
+    setKm('');
+    setKcalMachine('');
+    setHandrails('no');
+    setWhen('today');
+    setEditing(null);
+  };
+
+  const fmt = (n: number | null) => (n == null ? '' : formatNumber(n, 2).replace(/\./g, ''));
+  const startEdit = (c: CardioSession) => {
+    setResult(null);
+    setEditing(c);
+    setSpeed(formatNumber(c.speedKmh, 1));
+    setIncline(c.inclinePct ? formatNumber(c.inclinePct, 1) : '');
+    setMinutes(formatNumber(c.minutes, 1));
+    setMode(c.mode);
+    setHr(c.avgHr != null ? String(c.avgHr) : '');
+    setKm(fmt(c.machineKm));
+    setKcalMachine(c.machineKcal != null ? String(Math.round(c.machineKcal)) : '');
+    setHandrails(c.handrails ? 'yes' : 'no');
   };
 
   const remove = (c: CardioSession) =>
@@ -160,12 +185,20 @@ export default function CardioScreen() {
       {celebrate ? <LevelUpOverlay event={celebrate} onClose={() => setCelebrate(null)} /> : null}
 
       {result ? (
-        <Card title="Sesión guardada" accent={colors.success} highlighted>
-          <AppText variant="display" color={result.xp.awarded ? colors.cyan : colors.textMuted}>
-            +{result.xp.awarded} XP
-          </AppText>
+        <Card title={savedEdit ? 'Sesión actualizada' : 'Sesión guardada'} accent={colors.success} highlighted>
+          {savedEdit ? (
+            <AppText variant="display" color={colors.cyan}>
+              {result.session.kcal != null ? `≈ ${result.session.kcal} kcal` : 'Corregida'}
+            </AppText>
+          ) : (
+            <AppText variant="display" color={result.xp.awarded ? colors.cyan : colors.textMuted}>
+              +{result.xp.awarded} XP
+            </AppText>
+          )}
           <AppText variant="caption">
-            {result.xp.reason === 'daily_cap'
+            {savedEdit
+              ? `Kcal recalculadas con los datos nuevos${result.xp.awarded ? ` y +${result.xp.awarded} XP que faltaba` : ''}. Los puntos de RES y DIS se rehacen desde el historial.`
+              : result.xp.reason === 'daily_cap'
               ? 'Ya recibiste la XP de cardio de hoy; la sesión queda guardada igual.'
               : result.session.minutes < CARDIO_MIN_MINUTES
                 ? `Menos de ${CARDIO_MIN_MINUTES} min: se guarda, pero no da XP.`
@@ -178,7 +211,10 @@ export default function CardioScreen() {
         </Card>
       ) : null}
 
-      <Card title="Registrar sesión" accent={colors.module.hydration}>
+      <Card
+        title={editing ? `Editar sesión del ${formatShortDate(editing.startedAt)}` : 'Registrar sesión'}
+        accent={editing ? colors.violet : colors.module.hydration}
+      >
         <TextField label="Velocidad" unit="km/h" value={speed} onChangeText={setSpeed} keyboardType="decimal-pad" placeholder="Ej. 5,5" />
         <TextField
           label="Inclinación"
@@ -200,6 +236,7 @@ export default function CardioScreen() {
           onChange={(v) => setMode(v as CardioMode)}
           color={colors.cyan}
         />
+        {editing ? null : (
         <ChoiceChips
           label="Cuándo"
           options={[
@@ -210,6 +247,7 @@ export default function CardioScreen() {
           onChange={(v) => setWhen(v as 'today' | 'yesterday')}
           color={colors.cyan}
         />
+        )}
         <ChoiceChips
           label="Barras"
           options={[
@@ -256,7 +294,14 @@ export default function CardioScreen() {
             Velocidad entre 1 y 25 km/h, inclinación de 0 a 30 % y hasta 300 min. Frecuencia cardíaca entre 40 y 220 lpm.
           </AppText>
         )}
-        <Button label="Guardar sesión" icon="walk" onPress={save} loading={busy} disabled={!parsed.success} />
+        <Button
+          label={editing ? 'Guardar cambios' : 'Guardar sesión'}
+          icon={editing ? 'checkmark-circle' : 'walk'}
+          onPress={save}
+          loading={busy}
+          disabled={!parsed.success}
+        />
+        {editing ? <Button label="Cancelar edición" icon="close-circle" variant="secondary" onPress={resetForm} /> : null}
         <AppText variant="caption" color={colors.textFaint}>
           Kcal netas (sin el gasto en reposo) con las ecuaciones del ACSM y tu último peso
           {weight ? ` (${formatNumber(weight)} kg)` : ''}. Si marcas «Agarrado», se descuenta ~12 % (estudio de Cybex y UMass Lowell,
@@ -278,7 +323,13 @@ export default function CardioScreen() {
       {recent.length ? (
         <Card title="Historial">
           {recent.map((c) => (
-            <Pressable key={c.id} onLongPress={() => remove(c)} accessibilityHint="Mantén presionado para borrar" style={styles.row}>
+            <Pressable
+              key={c.id}
+              onPress={() => startEdit(c)}
+              onLongPress={() => remove(c)}
+              accessibilityHint="Toca para editar; mantén presionado para borrar"
+              style={[styles.row, editing?.id === c.id && { opacity: 0.6 }]}
+            >
               <View style={styles.flex}>
                 <AppText variant="body">
                   {formatShortDate(c.startedAt)} · {formatNumber(c.minutes)} min · {formatNumber(c.speedKmh)} km/h ·{' '}
@@ -296,7 +347,7 @@ export default function CardioScreen() {
             </Pressable>
           ))}
           <AppText variant="caption" color={colors.textFaint}>
-            Mantén presionada una sesión para borrarla.
+            Toca una sesión para editarla (las kcal se recalculan y los puntos de RES y DIS se rehacen solos). Mantén presionada para borrarla.
           </AppText>
         </Card>
       ) : null}

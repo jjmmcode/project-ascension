@@ -130,3 +130,25 @@ describe('agarrado de las barras', () => {
     db.close();
   });
 });
+
+describe('editar una sesión de caminadora', () => {
+  it('recalcula kcal, conserva la hora de término y da la XP que faltaba una sola vez', async () => {
+    const db = createTestDb();
+    await migrate(db);
+    const profile = await profilesRepo.create(db, { displayName: 'Test', heightCm: 175 });
+    const now = new Date('2026-11-05T23:00:00.000Z');
+    const r = await logCardio(db, profile.id, { mode: 'walk', speedKmh: 5.5, inclinePct: 10, minutes: 8 }, now);
+    expect(r.xp.awarded).toBe(0);
+    const { updateCardio } = jest.requireActual('@/services/cardio');
+    const u = await updateCardio(db, profile.id, r.session.id, { mode: 'walk', speedKmh: 5.5, inclinePct: 10, minutes: 30, handrails: true });
+    expect(u.session.minutes).toBe(30);
+    expect(u.session.handrails).toBe(true);
+    expect(new Date(u.session.startedAt).getTime() + 30 * 60_000).toBe(now.getTime());
+    expect(u.xp.awarded).toBeGreaterThan(0);
+    const again = await updateCardio(db, profile.id, r.session.id, { mode: 'walk', speedKmh: 6, inclinePct: 10, minutes: 30 });
+    expect(again.xp.awarded).toBe(0);
+    expect(again.session.speedKmh).toBe(6);
+    expect((await listCardio(db, profile.id)).length).toBe(1);
+    db.close();
+  });
+});
