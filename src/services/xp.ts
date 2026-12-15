@@ -21,6 +21,8 @@ export const XP_RULES = {
   cardio: { amount: 50, dailyCap: 50 },
   /** Sobrecarga progresiva: ejercicio que mejora frente a la última vez (10 XP, máx. 50 al día). */
   overload: { amount: 10, dailyCap: 50 },
+  /** Récord personal en un ejercicio (mejor serie de siempre): 15 XP, máx. 45 al día. */
+  record: { amount: 15, dailyCap: 45 },
 } as const;
 
 export type XpSource = keyof typeof XP_RULES;

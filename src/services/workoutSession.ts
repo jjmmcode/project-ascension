@@ -1,6 +1,6 @@
 import type { Db } from '@/database/types';
 import { transaction } from '@/database/transaction';
-import { workoutsRepo, type Workout } from '@/database/repositories/workouts';
+import { workoutsRepo, type Workout, type WorkoutSet } from '@/database/repositories/workouts';
 import { isoWeekStart, localDateKey } from '@/lib/time';
 import { awardXp, totalXp, type AwardResult } from './xp';
 import { maxLevelReached } from './penance';
@@ -10,6 +10,7 @@ import { usableBodyweight } from '@/features/training/load';
 import { primaryMuscles } from '@/features/training/muscles';
 import { estimateWorkoutEnergy, volumeLoadKg, type EnergyEstimate } from '@/features/training/energy';
 import { compareExercise, type ExerciseOverload } from '@/features/training/overload';
+import { bestSet, isRecord } from '@/features/training/records';
 
 /** Mínimo para que una sesión cuente como entrenamiento (y dé XP). */
 export const MIN_COMPLETED_SETS = 3;
@@ -25,6 +26,8 @@ export interface FinishResult {
   volumeKg: number;
   /** Sobrecarga progresiva por ejercicio frente a la última vez (solo los que tenían una vez anterior). */
   overload: Array<{ exerciseId: string; exerciseName: string; result: ExerciseOverload; xp: number }>;
+  /** Récords personales logrados hoy (mejor serie de siempre en el ejercicio). */
+  records: Array<{ exerciseId: string; exerciseName: string; best: WorkoutSet; xp: number }>;
 }
 
 export class WorkoutValidationError extends Error {}
@@ -87,6 +90,24 @@ export async function finishWorkout(db: Db, workoutId: string, now: Date = new D
       }
       overload.push({ exerciseId, exerciseName: current[0]!.exerciseName, result, xp: gained });
     }
+    // Récords personales: +XP si la mejor serie de hoy supera la mejor de siempre (con tope diario)
+    const records: FinishResult['records'] = [];
+    for (const [exerciseId, current] of byExercise) {
+      const history = await workoutsRepo.exerciseHistory(db, w.profileId, exerciseId, workoutId);
+      const prevBest = bestSet(history.flatMap((h) => h.sets));
+      const top = bestSet(current) as WorkoutSet | null;
+      if (!top || !isRecord(prevBest, top)) continue;
+      const gained = (
+        await awardXp(db, {
+          profileId: w.profileId,
+          source: 'record',
+          sourceId: `${workoutId}:${exerciseId}`,
+          idempotencyKey: `record:${workoutId}:${exerciseId}`,
+          at: now,
+        })
+      ).awarded;
+      records.push({ exerciseId, exerciseName: top.exerciseName, best: top, xp: gained });
+    }
     return {
       workout: (await workoutsRepo.getById(db, workoutId))!,
       completedSets,
@@ -95,6 +116,7 @@ export async function finishWorkout(db: Db, workoutId: string, now: Date = new D
       energy,
       volumeKg: volumeLoadKg(sets),
       overload,
+      records,
     };
   });
 }

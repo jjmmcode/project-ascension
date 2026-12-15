@@ -20,6 +20,7 @@ import { getLibraryExercise } from '@/features/exercises/library';
 import { sessionSuggestions, sessionTargets } from '@/services/plan';
 import type { Suggestion } from '@/features/training/progression';
 import { compareExercise, compareSet, previousFor, OVERLOAD_XP_CAP, type SetComparison, type ExerciseOverload } from '@/features/training/overload';
+import { bestSet, isRecord, RECORD_XP_CAP, sessionWeeksAgo, trendVs, type HistorySession } from '@/features/training/records';
 import { RestTimer, restSecondsFor } from '@/features/training/RestTimer';
 import { computePhysique } from '@/services/physique';
 import { rankUps } from '@/features/physique/physique';
@@ -67,6 +68,16 @@ interface SetRowProps {
   unit?: WeightUnit;
   /** Misma serie de la última vez que hiciste el ejercicio (sobrecarga progresiva). */
   prev?: WorkoutSet;
+  /** Mejor serie de siempre antes de hoy (récord personal). */
+  record?: WorkoutSet | null;
+}
+
+/** «60 lb × 12», «−10 kg × 8» (asistida) o «45 s». */
+function setLabel(s: WorkoutSet, unit: WeightUnit): string {
+  if (s.exerciseType === 'time') return `${s.durationSeconds ?? 0} s${s.weightKg ? ` con ${formatNumber(toUnit(s.weightKg, unit)!, 1)} ${unit}` : ''}`;
+  if (s.loadMode === 'assisted') return `asist. ${formatNumber(s.assistanceKg ?? 0, 1)} kg × ${s.repetitions ?? 0}`;
+  if (!s.weightKg) return `${s.repetitions ?? 0} reps`;
+  return `${formatNumber(toUnit(s.weightKg, unit)!, 1)} ${unit} × ${s.repetitions ?? 0}`;
 }
 
 /** Texto del indicador de sobrecarga; null si bajó (no se marca en rojo). */
@@ -83,7 +94,7 @@ function overloadText(c: SetComparison, set: WorkoutSet, unit: WeightUnit): stri
   return set.exerciseType === 'time' ? `↑ +${c.secondsDelta} s` : `↑ ${reps(c.repsDelta)}`;
 }
 
-function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = null, unit: unitProp = 'kg', prev }: SetRowProps) {
+function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = null, unit: unitProp = 'kg', prev, record = null }: SetRowProps) {
   const db = useSQLiteContext();
   // Dominadas y fondos: cada serie puede ir con lastre (+) o con asistencia (−).
   const canSwitch = set.loadMode === 'bodyweight';
@@ -295,6 +306,11 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
               : 'Registra tu peso de hoy para calcular la carga efectiva'}
           </AppText>
         ) : null}
+        {set.completed && isRecord(record, set) ? (
+          <AppText variant="caption" color={colors.warning} style={styles.effective}>
+            🏆 Nuevo récord personal (antes: {setLabel(record!, unit)})
+          </AppText>
+        ) : null}
         {(() => {
           if (!set.completed) return null;
           const c = compareSet(prev, set);
@@ -313,6 +329,46 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
         ) : null}
       </View>
     </ReanimatedSwipeable>
+  );
+}
+
+/** Récord de siempre y comparación con hace 4 semanas (con las series de hoy, o la última vez si aún no hay). */
+function TrendLine({ history, current, unit }: { history: HistorySession[]; current: WorkoutSet[]; unit: WeightUnit }) {
+  const record = bestSet(history.flatMap((h) => h.sets)) as WorkoutSet | null;
+  if (!record) return null;
+  const done = current.filter((s) => s.completed);
+  const now = new Date();
+  const past = sessionWeeksAgo(history, now, 4);
+  const base = done.length ? done : (history[history.length - 1]?.sets ?? []);
+  const t = past ? trendVs(past, base, now) : null;
+  const parts: string[] = [];
+  if (t) {
+    const loadDelta = t.bestLoadDeltaKg;
+    if (Math.abs(loadDelta) > 0.05) {
+      const assisted = record.loadMode === 'assisted';
+      const v = formatNumber(Math.abs(assisted ? loadDelta : toUnit(loadDelta, unit)!), 1);
+      parts.push(assisted ? `${loadDelta > 0 ? '−' : '+'}${v} kg de asistencia` : `${loadDelta > 0 ? '+' : '−'}${v} ${unit} en la mejor serie`);
+    } else if (t.bestEffortDelta) {
+      parts.push(`${t.bestEffortDelta > 0 ? '+' : ''}${t.bestEffortDelta} ${record.exerciseType === 'time' ? 's' : 'reps'} en la mejor serie`);
+    } else parts.push('misma mejor serie');
+    if (t.volumePct != null && Math.abs(t.volumePct) >= 0.5) parts.push(`${t.volumePct > 0 ? '+' : ''}${formatNumber(t.volumePct, 0)} % de volumen`);
+  }
+  const up = t && (t.bestLoadDeltaKg > 0.05 || t.bestEffortDelta > 0 || (t.volumePct ?? 0) > 0);
+  return (
+    <View style={styles.trend}>
+      <AppText variant="caption" color={colors.warning}>
+        🏆 Récord: {setLabel(record, unit)}
+      </AppText>
+      {t ? (
+        <AppText variant="caption" color={up ? colors.success : colors.textFaint}>
+          📈 {done.length ? 'Hoy' : 'Última vez'} vs hace {Math.round(t.daysAgo / 7)} semanas: {parts.join(' · ')}
+        </AppText>
+      ) : (
+        <AppText variant="caption" color={colors.textFaint}>
+          📈 La comparación con hace 4 semanas aparece cuando tengas un mes de historial en este ejercicio.
+        </AppText>
+      )}
+    </View>
   );
 }
 
@@ -429,7 +485,9 @@ function ResultView({
   rankBefore,
   rankAfter,
   missionXp,
+  units,
 }: {
+  units: Record<string, WeightUnit>;
   rankBefore: Rank;
   rankAfter: Rank;
   missionXp: number;
@@ -491,6 +549,19 @@ function ResultView({
         <Card title="Memoria muscular · XP ×2" accent={colors.violet}>
           <AppText variant="caption">
             +{result.comebackXp} XP extra por volver: sigue así hasta recuperar tu nivel máximo.
+          </AppText>
+        </Card>
+      ) : null}
+      {result.records.length ? (
+        <Card title={`🏆 ${result.records.length === 1 ? 'Récord personal' : `${result.records.length} récords personales`}`} accent={colors.warning}>
+          {result.records.map((r) => (
+            <AppText key={r.exerciseId} variant="caption" color={colors.warning}>
+              {r.exerciseName} · {setLabel(r.best, units[r.exerciseId] ?? 'kg')}
+              {r.xp ? ` · +${r.xp} XP` : ''}
+            </AppText>
+          ))}
+          <AppText variant="caption" color={colors.textFaint}>
+            Tu mejor serie de siempre en ese ejercicio. Bonus: +15 XP por récord, máximo {RECORD_XP_CAP} al día.
           </AppText>
         </Card>
       ) : null}
@@ -564,6 +635,7 @@ export default function WorkoutSessionScreen() {
   const [barWeights, setBarWeights] = useState<Record<string, number>>({});
   const [units, setUnits] = useState<Record<string, WeightUnit>>({});
   const [lastByExercise, setLastByExercise] = useState<Map<string, WorkoutSet[]>>(new Map());
+  const [historyByExercise, setHistoryByExercise] = useState<Map<string, HistorySession[]>>(new Map());
   const [barPick, setBarPick] = useState<{ exerciseId: string; name: string } | null>(null);
   const chooseBar = (exerciseId: string, name: string) => setBarPick({ exerciseId, name });
   const load = useCallback(async () => {
@@ -579,10 +651,14 @@ export default function WorkoutSessionScreen() {
       const list = await workoutsRepo.listSets(db, w.id);
       const ids = [...new Set(list.map((x) => x.exerciseId))];
       const pairs = await Promise.all(
-        ids.map(async (id) => [id, await workoutsRepo.lastCompletedSets(db, profile.id, id, w.id)] as const),
+        ids.map(async (id) => [id, await workoutsRepo.exerciseHistory(db, profile.id, id, w.id)] as const),
       );
-      setLastByExercise(new Map(pairs));
-    } else setLastByExercise(new Map());
+      setHistoryByExercise(new Map(pairs));
+      setLastByExercise(new Map(pairs.map(([id, h]) => [id, h.length ? h[h.length - 1]!.sets : []])));
+    } else {
+      setHistoryByExercise(new Map());
+      setLastByExercise(new Map());
+    }
   }, [db, profile]);
 
   useFocusEffect(
@@ -625,6 +701,7 @@ export default function WorkoutSessionScreen() {
         rankBefore={result.rankBefore}
         rankAfter={result.rankAfter}
         missionXp={result.missionXp}
+        units={units}
       />
     );
   }
@@ -891,11 +968,13 @@ export default function WorkoutSessionScreen() {
                 barKg={barFor(barWeights, exerciseId)}
                 unit={units[exerciseId] ?? 'kg'}
                 prev={previousFor(lastByExercise.get(exerciseId) ?? [], s.setNumber) as WorkoutSet | undefined}
+                record={bestSet((historyByExercise.get(exerciseId) ?? []).flatMap((h) => h.sets)) as WorkoutSet | null}
                 onSaved={() => void load()}
                 onCompleted={startRest}
                 onDelete={(x) => void deleteSet(x)}
               />
             ))}
+            <TrendLine history={historyByExercise.get(exerciseId) ?? []} current={list} unit={units[exerciseId] ?? 'kg'} />
             {list.every((x) => x.completed) ? (
               <OverloadSummary result={compareExercise(lastByExercise.get(exerciseId) ?? [], list)} unitLabel={units[exerciseId] ?? 'kg'} />
             ) : null}
@@ -1005,6 +1084,7 @@ function SuggestionLine({
 
 const styles = StyleSheet.create({
   overload: { borderWidth: 1, borderRadius: radius.md, padding: spacing.sm, gap: 2 },
+  trend: { gap: 2, paddingVertical: spacing.xs },
   flex: { flex: 1 },
   iconBtn: {
     width: MIN_TOUCH,

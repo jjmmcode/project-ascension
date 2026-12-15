@@ -90,7 +90,8 @@ describe('sesión de entrenamiento', () => {
     expect(r2.overload).toHaveLength(1);
     expect(r2.overload[0]!.result.improved).toBe(true);
     expect(r2.overload[0]!.xp).toBe(10);
-    expect(await totalXp(db, profileId)).toBe(210);
+    expect(r2.records).toHaveLength(1); // 11 reps con el mismo peso también es récord
+    expect(await totalXp(db, profileId)).toBe(225);
   });
 
   it('quitar un ejercicio añadido por error borra solo sus series', async () => {

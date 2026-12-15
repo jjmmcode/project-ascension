@@ -23,7 +23,6 @@ import { damageFor } from '@/services/penance';
 import { formatNumber } from '@/lib/numbers';
 import { formatShortDate } from '@/lib/time';
 import { OPTIONAL_DAYS, WEEKDAY_LABEL } from '@/features/training/defaultPlan';
-import { startFromTemplate } from '@/services/plan';
 import { musclesAtRisk } from '@/services/attributes';
 import { LAST_BACKUP_KEY } from '@/services/backup';
 import { settingsRepo } from '@/database/repositories/settings';
@@ -48,18 +47,14 @@ export default function StatusScreen() {
   const refresh = useProfileStore((s) => s.refresh);
   const today = useProfileStore((s) => s.today);
   const db = useSQLiteContext();
-  const [starting, setStarting] = useState(false);
 
   const startToday = async () => {
     if (!profile || !today?.template) return;
-    setStarting(true);
-    try {
-      await startFromTemplate(db, profile.id, today.template.id);
-      await refresh(db);
+    if (inProgress) {
       router.push('/workout');
-    } finally {
-      setStarting(false);
+      return;
     }
+    router.push({ pathname: '/workout/prepare', params: { templateId: today.template.id } });
   };
 
   const [backupStale, setBackupStale] = useState(false);
@@ -189,7 +184,6 @@ export default function StatusScreen() {
                 label="Empezar"
                 icon="flash"
                 onPress={startToday}
-                loading={starting}
                 disabled={today.template.exerciseCount === 0}
               />
               <Button

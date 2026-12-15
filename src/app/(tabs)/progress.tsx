@@ -8,6 +8,7 @@ import { useProfileStore } from '@/stores/profileStore';
 import { computePhysique, PHYSIQUE_MUSCLES, type Physique } from '@/services/physique';
 import { MuscleMap, PhysiqueMap, type MuscleFill } from '@/features/physique/PhysiqueMap';
 import { AttributeHex } from '@/features/attributes/AttributeHex';
+import { MonthlyCard } from '@/features/training/MonthlyCard';
 import { ATTRIBUTE_INFO, ATTRIBUTES, type AttributeKey } from '@/features/attributes/engine';
 import { computeAttributesView, type AttributesView } from '@/services/attributes';
 import type { MuscleGroup } from '@/features/exercises/library';
@@ -81,6 +82,7 @@ export default function ProgressScreen() {
         />
       ) : null}
 
+      {profile ? <MonthlyCard profileId={profile.id} /> : null}
       <Card title="Atributos" accent={colors.violet} highlighted>
         <View style={styles.head}>
           <RankBadge rank={generalRank} size={56} />

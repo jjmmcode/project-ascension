@@ -274,6 +274,31 @@ export const workoutsRepo = {
     return rows.map(mapS);
   },
 
+  /** Historial de un ejercicio: series hechas por sesión completada, de la más antigua a la más nueva. */
+  async exerciseHistory(
+    db: Db,
+    profileId: string,
+    exerciseId: string,
+    excludeWorkoutId?: string,
+  ): Promise<Array<{ workoutId: string; startedAt: string; sets: WorkoutSet[] }>> {
+    const rows = await db.getAllAsync<SetRow & { w_started_at: string }>(
+      `${SET_SELECT.replace('SELECT ', 'SELECT w2.started_at AS w_started_at, ')}
+       JOIN workouts w2 ON w2.id = s.workout_id
+       WHERE w2.profile_id = ? AND w2.status = 'completed' AND w2.deleted_at IS NULL AND w2.id != ?
+         AND s.exercise_id = ? AND s.completed = 1
+       ORDER BY w2.started_at ASC, s.set_number ASC`,
+      [profileId, excludeWorkoutId ?? '', exerciseId],
+    );
+    const out = new Map<string, { workoutId: string; startedAt: string; sets: WorkoutSet[] }>();
+    for (const r of rows) {
+      const set = mapS(r);
+      const entry = out.get(set.workoutId) ?? { workoutId: set.workoutId, startedAt: r.w_started_at, sets: [] };
+      entry.sets.push(set);
+      out.set(set.workoutId, entry);
+    }
+    return [...out.values()];
+  },
+
   /** Series hechas en sesiones completadas desde `sinceIso` (para el volumen semanal). */
   async completedSetsSince(db: Db, profileId: string, sinceIso: string): Promise<Array<{ exerciseId: string; startedAt: string }>> {
     return db.getAllAsync<{ exerciseId: string; startedAt: string }>(

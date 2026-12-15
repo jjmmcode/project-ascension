@@ -1,0 +1,121 @@
+/**
+ * Récords y tendencia por ejercicio con números reales (sin 1RM estimado: con 10–20 reps las
+ * fórmulas pierden precisión, LeSuer 1997; Reynolds 2006).
+ * - Mejor serie: la de más carga; a igual carga, la de más reps (o más segundos).
+ * - Récord: una serie que supera tu mejor serie de siempre.
+ * - Tendencia: la última sesión de hace ≥ 4 semanas frente a la de hoy; y resúmenes por semana y mes.
+ */
+import { isoWeekStart, localDateKey } from '@/lib/time';
+import type { SetLike } from '@/features/training/overload';
+
+export interface HistorySession {
+  workoutId: string;
+  startedAt: string;
+  sets: SetLike[];
+}
+
+const load = (s: SetLike) => (s.loadMode === 'assisted' ? -(s.assistanceKg ?? 0) : (s.weightKg ?? 0));
+const effort = (s: SetLike) => (s.exerciseType === 'time' ? (s.durationSeconds ?? 0) : (s.repetitions ?? 0));
+
+/** > 0 si `a` es mejor que `b`. */
+export function compareSets(a: SetLike, b: SetLike): number {
+  const dl = load(a) - load(b);
+  if (Math.abs(dl) > 0.05) return dl;
+  return effort(a) - effort(b);
+}
+
+export function bestSet(sets: SetLike[]): SetLike | null {
+  const done = sets.filter((s) => s.completed !== false && effort(s) > 0);
+  return done.reduce<SetLike | null>((best, s) => (!best || compareSets(s, best) > 0 ? s : best), null);
+}
+
+/** ¿La serie supera la mejor de siempre? Sin historial no hay récord (la primera vez no cuenta). */
+export function isRecord(previousBest: SetLike | null, set: SetLike): boolean {
+  return !!previousBest && set.completed !== false && effort(set) > 0 && compareSets(set, previousBest) > 0;
+}
+
+export const volumeOf = (sets: SetLike[]) =>
+  sets.filter((s) => s.completed !== false).reduce((a, s) => a + Math.max(0, s.weightKg ?? 0) * (s.repetitions ?? 0), 0);
+
+const DAY = 86_400_000;
+
+/** Última sesión hecha hace al menos `weeks` semanas antes de `now`. */
+export function sessionWeeksAgo(history: HistorySession[], now: Date, weeks = 4): HistorySession | null {
+  const limit = now.getTime() - weeks * 7 * DAY;
+  return (
+    [...history].filter((h) => Date.parse(h.startedAt) <= limit).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null
+  );
+}
+
+export interface Trend {
+  /** Diferencia de carga de la mejor serie (kg; en asistida, menos asistencia es positivo). */
+  bestLoadDeltaKg: number;
+  /** Diferencia de reps (o segundos) de la mejor serie, a igual carga. */
+  bestEffortDelta: number;
+  /** % de cambio de volumen (peso × reps) entre sesiones; null si no aplica. */
+  volumePct: number | null;
+  daysAgo: number;
+}
+
+export function trendVs(past: HistorySession, current: SetLike[], now: Date): Trend | null {
+  const a = bestSet(past.sets);
+  const b = bestSet(current);
+  if (!a || !b) return null;
+  const vp = volumeOf(past.sets);
+  const vc = volumeOf(current);
+  return {
+    bestLoadDeltaKg: load(b) - load(a),
+    bestEffortDelta: Math.abs(load(b) - load(a)) <= 0.05 ? effort(b) - effort(a) : 0,
+    volumePct: vp > 0 && vc > 0 ? ((vc - vp) / vp) * 100 : null,
+    daysAgo: Math.round((now.getTime() - Date.parse(past.startedAt)) / DAY),
+  };
+}
+
+export interface PeriodPoint {
+  key: string; // lunes de la semana (YYYY-MM-DD) o mes (YYYY-MM)
+  best: SetLike | null;
+  /** Carga de la mejor serie (kg; asistida en negativo). */
+  bestLoadKg: number;
+  bestEffort: number;
+  volumeKg: number;
+  sessions: number;
+}
+
+/** Mejor serie y volumen por semana (ISO, lunes) o por mes calendario. */
+export function byPeriod(history: HistorySession[], period: 'week' | 'month'): PeriodPoint[] {
+  const map = new Map<string, HistorySession[]>();
+  for (const h of history) {
+    const d = new Date(h.startedAt);
+    const key = period === 'week' ? isoWeekStart(d) : localDateKey(d).slice(0, 7);
+    map.set(key, [...(map.get(key) ?? []), h]);
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, list]) => {
+      const all = list.flatMap((h) => h.sets);
+      const best = bestSet(all);
+      return {
+        key,
+        best,
+        bestLoadKg: best ? load(best) : 0,
+        bestEffort: best ? effort(best) : 0,
+        volumeKg: volumeOf(all),
+        sessions: list.length,
+      };
+    });
+}
+
+/** Récords logrados en cada sesión, recorriendo el historial en orden (para el resumen del mes). */
+export function recordsBySession(history: HistorySession[]): Map<string, number> {
+  const out = new Map<string, number>();
+  let best: SetLike | null = null;
+  for (const h of [...history].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) {
+    const top = bestSet(h.sets);
+    if (top && isRecord(best, top)) out.set(h.workoutId, 1);
+    if (top && (!best || compareSets(top, best) > 0)) best = top;
+  }
+  return out;
+}
+
+export const RECORD_XP = 15;
+export const RECORD_XP_CAP = 45;

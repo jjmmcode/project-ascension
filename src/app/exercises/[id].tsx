@@ -13,6 +13,7 @@ import { ensureExercise, workoutsRepo } from '@/database/repositories/workouts';
 import { templatesRepo } from '@/database/repositories/templates';
 import { swapSessionExercise } from '@/services/plan';
 import { useProfileStore } from '@/stores/profileStore';
+import { ProgressChart } from '@/features/training/ProgressChart';
 import { colors, MIN_TOUCH, radius, spacing } from '@/theme';
 
 export default function LibraryExerciseScreen() {
@@ -98,6 +99,7 @@ export default function LibraryExerciseScreen() {
         ) : null}
       </Card>
 
+      {profile && !picking ? <ProgressChart profileId={profile.id} exerciseId={findOption(ex.id)?.ref.id ?? ex.id} /> : null}
       <Card title="Músculos que trabajas" accent={colors.violet}>
         <BodyMap primary={ex.primaryRegions} secondary={ex.secondaryRegions} />
       </Card>

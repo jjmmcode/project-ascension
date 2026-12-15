@@ -80,6 +80,7 @@ function Bootstrap() {
       <Stack.Screen name="credits" options={{ animation: 'slide_from_bottom' }} />
       <Stack.Screen name="workout/index" options={{ animation: 'slide_from_bottom' }} />
       <Stack.Screen name="workout/add" />
+      <Stack.Screen name="workout/prepare" />
       <Stack.Screen name="routine/[id]" />
       <Stack.Screen name="settings" />
       <Stack.Screen name="cardio" options={{ animation: 'slide_from_bottom' }} />

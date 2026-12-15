@@ -27,6 +27,7 @@ El nivel mide constancia; la fuerza real la miden los exámenes de rango (más a
 |---|---|---|
 | Entrenamiento completado (≥ 3 series marcadas como hechas) | 100 | 1 por día (el 2.º del día se guarda, sin XP) |
 | Sobrecarga progresiva: ejercicio que mejora frente a la última vez (más peso o más reps; Plotkin et al. 2022) | 10 por ejercicio | 50 por día |
+| Récord personal: mejor serie de siempre en un ejercicio (más carga, o igual carga con más reps; sin 1RM estimado) | 15 por ejercicio | 45 por día |
 | Registrar comida | 10 | 4 por día |
 | Objetivo de hidratación alcanzado | 20 | 1 por día |
 | Registro de progreso semanal (peso o cintura) | 50 | 1 por semana |

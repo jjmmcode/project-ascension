@@ -8,7 +8,7 @@ import { AppText, Button, Card, EmptyState, ReorderModal, Screen, TextField } fr
 import { templatesRepo, type Template, type TemplateExercise } from '@/database/repositories/templates';
 import { findOption } from '@/features/training/exerciseOptions';
 import { WEEKDAY_LABEL } from '@/features/training/defaultPlan';
-import { primaryMuscles, startFromTemplate } from '@/services/plan';
+import { primaryMuscles } from '@/services/plan';
 import { MUSCLE_GROUP_LABEL } from '@/features/exercises/library';
 import { useProfileStore } from '@/stores/profileStore';
 import { colors, MIN_TOUCH, radius, spacing } from '@/theme';
@@ -141,7 +141,6 @@ export default function RoutineScreen() {
   const [nameError, setNameError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [reordering, setReordering] = useState(false);
-  const [starting, setStarting] = useState(false);
 
   const load = useCallback(async () => {
     if (!id || !profile) return;
@@ -189,15 +188,7 @@ export default function RoutineScreen() {
       router.push('/workout');
       return;
     }
-    setStarting(true);
-    try {
-      await startFromTemplate(db, profile.id, template.id);
-      await refresh(db);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.push('/workout');
-    } finally {
-      setStarting(false);
-    }
+    router.push({ pathname: '/workout/prepare', params: { templateId: template.id } });
   };
 
   const remove = () =>
@@ -251,7 +242,6 @@ export default function RoutineScreen() {
               label={inProgress ? 'Continuar sesión en curso' : 'Empezar esta rutina'}
               icon={inProgress ? 'play' : 'flash'}
               onPress={start}
-              loading={starting}
               disabled={!inProgress && items.length === 0}
             />
           </>

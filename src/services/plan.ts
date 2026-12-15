@@ -85,25 +85,104 @@ export async function startFromTemplate(db: Db, profileId: string, templateId: s
     const current = await workoutsRepo.getInProgress(db, profileId);
     if (current) return current;
     const w = await workoutsRepo.start(db, profileId, templateId);
-    const exercises = await templatesRepo.exercises(db, templateId);
-    const units = await getUnits(db, profileId);
-    for (const e of exercises) {
-      const last = await workoutsRepo.lastCompletedSets(db, profileId, e.exerciseId, w.id);
-      const goal = firstNumber(e.target);
-      const sug = suggestionFor(e.exerciseId, e.target, last, units[e.exerciseId] ?? 'kg');
-      for (let i = 0; i < e.sets; i++) {
-        const prev = last[Math.min(i, last.length - 1)];
-        // Doble progresión: si toca subir, todas las series arrancan con la carga nueva
-        const up = sug?.kind === 'increase';
-        await workoutsRepo.addSet(db, w.id, e.exerciseId, {
-          repetitions: e.exerciseType === 'time' ? null : up ? sug.reps : goal,
-          durationSeconds: e.exerciseType === 'time' ? goal : null,
-          weightKg: up && sug.field === 'weight' ? sug.toKg : (prev?.weightKg ?? null),
-          assistanceKg: up && sug.field === 'assistance' ? sug.toKg : (prev?.assistanceKg ?? null),
-          completed: false,
-        });
-      }
+    await addPlannedSets(db, profileId, w, await templatesRepo.exercises(db, templateId));
+    return w;
+  });
+}
+
+/** Crea las series de cada ejercicio con la carga sugerida (doble progresión) o la de la última vez. */
+async function addPlannedSets(
+  db: Db,
+  profileId: string,
+  w: Workout,
+  items: Array<Pick<TemplateExercise, 'exerciseId' | 'exerciseType' | 'sets' | 'target'>>,
+): Promise<void> {
+  const units = await getUnits(db, profileId);
+  for (const e of items) {
+    const last = await workoutsRepo.lastCompletedSets(db, profileId, e.exerciseId, w.id);
+    const goal = firstNumber(e.target);
+    const sug = suggestionFor(e.exerciseId, e.target, last, units[e.exerciseId] ?? 'kg');
+    for (let i = 0; i < e.sets; i++) {
+      const prev = last[Math.min(i, last.length - 1)];
+      // Doble progresión: si toca subir, todas las series arrancan con la carga nueva
+      const up = sug?.kind === 'increase';
+      await workoutsRepo.addSet(db, w.id, e.exerciseId, {
+        repetitions: e.exerciseType === 'time' ? null : up ? sug.reps : goal,
+        durationSeconds: e.exerciseType === 'time' ? goal : null,
+        weightKg: up && sug.field === 'weight' ? sug.toKg : (prev?.weightKg ?? null),
+        assistanceKg: up && sug.field === 'assistance' ? sug.toKg : (prev?.assistanceKg ?? null),
+        completed: false,
+      });
     }
+  }
+}
+
+/** Un ejercicio de «Preparar sesión»: el de la rutina (rowId) o uno agregado/cambiado para hoy. */
+export interface PreparedItem {
+  /** Fila de la rutina de la que sale; null si se agregó en la preparación. */
+  rowId: string | null;
+  exerciseId: string;
+  exerciseName: string;
+  exerciseType: 'reps' | 'time';
+  sets: number;
+  target: string;
+  notes: string | null;
+  skip: boolean;
+}
+
+const sessionPlanKey = (workoutId: string) => `session.plan.${workoutId}`;
+const sessionPlanSchema = z.record(
+  z.string(),
+  z.object({ sets: z.number(), target: z.string(), notes: z.string().nullable(), exerciseType: z.enum(['reps', 'time']), name: z.string() }),
+);
+
+/**
+ * Empieza una sesión ajustada antes de entrenar. Con `saveToRoutine` los cambios quedan en la
+ * rutina; si no, valen solo para hoy (los objetivos de hoy se guardan aparte para la sesión).
+ * Autorregular el día (saltar, cambiar o recortar series) da adaptaciones similares a seguir el
+ * plan fijo (Hickmott et al., 2022).
+ */
+export async function startPrepared(
+  db: Db,
+  profileId: string,
+  templateId: string,
+  items: PreparedItem[],
+  saveToRoutine: boolean,
+): Promise<Workout> {
+  const active = items.filter((i) => !i.skip);
+  if (!active.length) throw new Error('Deja al menos un ejercicio');
+  for (const i of active) {
+    const opt = findOption(i.exerciseId);
+    if (opt) await ensureExercise(db, opt.ref);
+  }
+  if (saveToRoutine) {
+    await transaction(db, async (db) => {
+      const original = await templatesRepo.exercises(db, templateId);
+      const order: string[] = [];
+      for (const i of items) {
+        const row = i.rowId ? original.find((r) => r.id === i.rowId) : undefined;
+        if (i.skip) continue;
+        const input = { sets: i.sets, target: i.target, notes: i.notes };
+        if (row && row.exerciseId === i.exerciseId) {
+          await templatesRepo.updateExercise(db, row.id, input);
+          order.push(row.id);
+        } else {
+          order.push(await templatesRepo.addExercise(db, templateId, i.exerciseId, input));
+        }
+      }
+      for (const r of original) if (!order.includes(r.id)) await templatesRepo.removeExercise(db, r.id);
+      await templatesRepo.setOrder(db, templateId, order);
+    });
+    return startFromTemplate(db, profileId, templateId);
+  }
+  return transaction(db, async (db) => {
+    const current = await workoutsRepo.getInProgress(db, profileId);
+    if (current) return current;
+    const w = await workoutsRepo.start(db, profileId, templateId);
+    await addPlannedSets(db, profileId, w, active);
+    const plan: z.infer<typeof sessionPlanSchema> = {};
+    for (const i of active) plan[i.exerciseId] = { sets: i.sets, target: i.target, notes: i.notes, exerciseType: i.exerciseType, name: i.exerciseName };
+    await settingsRepo.set(db, profileId, sessionPlanKey(w.id), sessionPlanSchema, plan);
     return w;
   });
 }
@@ -150,6 +229,25 @@ export async function sessionTargets(db: Db, workout: Workout): Promise<Map<stri
   if (!workout.templateId) return new Map();
   const list = await templatesRepo.exercises(db, workout.templateId);
   const byId = new Map(list.map((e) => [e.exerciseId, e]));
+  // Sesión preparada solo para hoy: sus objetivos mandan sobre los de la rutina
+  const today = await settingsRepo.get(db, workout.profileId, sessionPlanKey(workout.id), sessionPlanSchema);
+  if (today) {
+    byId.clear();
+    let position = 0;
+    for (const [exerciseId, t] of Object.entries(today)) {
+      byId.set(exerciseId, {
+        id: `today-${exerciseId}`,
+        templateId: workout.templateId,
+        exerciseId,
+        exerciseName: t.name,
+        exerciseType: t.exerciseType,
+        position: ++position,
+        sets: t.sets,
+        target: t.target,
+        notes: t.notes,
+      });
+    }
+  }
   // Ejercicios cambiados en la sesión: heredan el objetivo del previsto (reps → segundos no aplica aquí).
   const swaps = await db.getAllAsync<{ exercise_id: string; planned_exercise_id: string }>(
     `SELECT DISTINCT exercise_id, planned_exercise_id FROM workout_sets
