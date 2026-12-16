@@ -337,6 +337,7 @@ function TrendLine({ history, current, unit }: { history: HistorySession[]; curr
   const record = bestSet(history.flatMap((h) => h.sets)) as WorkoutSet | null;
   if (!record) return null;
   const done = current.filter((s) => s.completed);
+  const todayBest = bestSet(done) as WorkoutSet | null;
   const now = new Date();
   const past = sessionWeeksAgo(history, now, 4);
   const base = done.length ? done : (history[history.length - 1]?.sets ?? []);
@@ -357,7 +358,9 @@ function TrendLine({ history, current, unit }: { history: HistorySession[]; curr
   return (
     <View style={styles.trend}>
       <AppText variant="caption" color={colors.warning}>
-        🏆 Récord: {setLabel(record, unit)}
+        {todayBest && isRecord(record, todayBest)
+          ? `🏆 Nuevo récord hoy: ${setLabel(todayBest, unit)} (antes: ${setLabel(record, unit)})`
+          : `🏆 Récord: ${setLabel(record, unit)}`}
       </AppText>
       {t ? (
         <AppText variant="caption" color={up ? colors.success : colors.textFaint}>
@@ -968,7 +971,13 @@ export default function WorkoutSessionScreen() {
                 barKg={barFor(barWeights, exerciseId)}
                 unit={units[exerciseId] ?? 'kg'}
                 prev={previousFor(lastByExercise.get(exerciseId) ?? [], s.setNumber) as WorkoutSet | undefined}
-                record={bestSet((historyByExercise.get(exerciseId) ?? []).flatMap((h) => h.sets)) as WorkoutSet | null}
+                record={
+                  // Récord a batir: el de siempre más las series de hoy anteriores a esta (solo se marca la primera que lo supera)
+                  bestSet([
+                    ...(historyByExercise.get(exerciseId) ?? []).flatMap((h) => h.sets),
+                    ...list.filter((x) => x.completed && x.setNumber < s.setNumber),
+                  ]) as WorkoutSet | null
+                }
                 onSaved={() => void load()}
                 onCompleted={startRest}
                 onDelete={(x) => void deleteSet(x)}
