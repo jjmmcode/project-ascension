@@ -96,6 +96,51 @@ export const bodyMetricsRepo = {
     return rows.map(map);
   },
 
+  /**
+   * Importa un peso de Health Connect: inserta o actualiza por su id externo (nunca duplica).
+   * Devuelve true si insertó o cambió algo.
+   */
+  async upsertExternalWeight(db: Db, profileId: string, externalId: string, measuredAt: string, weightKg: number, note: string): Promise<boolean> {
+    const now = nowIso();
+    const kg = Math.round(weightKg * 100) / 100;
+    if (kg < 30 || kg > 300) return false;
+    const cur = await db.getFirstAsync<{ id: string; weight_kg: number | null; measured_at: string; deleted_at: string | null }>(
+      'SELECT id, weight_kg, measured_at, deleted_at FROM body_metrics WHERE profile_id = ? AND external_id = ?',
+      [profileId, externalId],
+    );
+    if (cur) {
+      if (cur.weight_kg === kg && cur.measured_at === measuredAt && cur.deleted_at == null) return false;
+      await db.runAsync(
+        'UPDATE body_metrics SET weight_kg = ?, measured_at = ?, deleted_at = NULL, updated_at = ? WHERE id = ?',
+        [kg, measuredAt, now, cur.id],
+      );
+      return true;
+    }
+    await db.runAsync(
+      `INSERT INTO body_metrics (id, profile_id, measured_at, weight_kg, measurement_source, data_status, notes, external_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'import', 'confirmed', ?, ?, ?, ?)`,
+      [newId(), profileId, measuredAt, kg, note, externalId, now, now],
+    );
+    return true;
+  },
+
+  /** Borra (suave) los pesos importados del rango que ya no existen en Health Connect. */
+  async pruneExternalWeights(db: Db, profileId: string, fromIso: string, toIso: string, keepIds: string[]): Promise<number> {
+    const rows = await db.getAllAsync<{ id: string; external_id: string }>(
+      `SELECT id, external_id FROM body_metrics
+       WHERE profile_id = ? AND external_id IS NOT NULL AND deleted_at IS NULL AND measured_at >= ? AND measured_at <= ?`,
+      [profileId, fromIso, toIso],
+    );
+    const keep = new Set(keepIds);
+    let n = 0;
+    for (const r of rows) {
+      if (keep.has(r.external_id)) continue;
+      await this.softDelete(db, r.id);
+      n++;
+    }
+    return n;
+  },
+
   async softDelete(db: Db, id: string): Promise<void> {
     const now = nowIso();
     await db.runAsync('UPDATE body_metrics SET deleted_at = ?, updated_at = ? WHERE id = ?', [now, now, id]);

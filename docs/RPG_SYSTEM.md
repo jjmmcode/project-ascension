@@ -64,3 +64,8 @@ aunque los músculos pierdan rank; solo se pierde por inactividad (ver PENANCE.m
 ## Misión secundaria semanal
 Cada semana ISO se fija el músculo con menor rank de fuerza (sin datos = más débil). Meta: 10 series de ese
 músculo antes del domingo; +50 XP una vez por semana, entregados al terminar la sesión que la cumple.
+
+
+## VIT · Vitalidad (Fase 3)
+
+Se gana con la nutrición leída de Fitia vía Health Connect: días con la proteína cumplida (≥90 %), días con las kcal a ±10 % de la meta, semanas constantes, semanas con ≥4 pesajes e InBody mensual. Se pierde tras 6 semanas sin registrar comida. Detalle en [NUTRITION.md](NUTRITION.md).

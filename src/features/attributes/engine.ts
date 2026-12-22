@@ -5,7 +5,8 @@
  * - Se reparten solos según lo que hiciste entre ese nivel y el anterior (como el modo
  *   automático de Habitica): récords y subidas de rank → FUE; semanas con ≥10 series en un
  *   músculo → VOL; sesiones de core → NÚC; caminadora → RES (sesiones de ≥20 min y semanas de
- *   150 y 300 min, OMS). VIT (nutrición) llega en la Fase 3.
+ *   150 y 300 min, OMS); nutrición → VIT (días con la proteína cumplida y las kcal en rango,
+ *   semanas constantes, pesajes e InBody).
  * - DIS mide constancia semanal, no días fijos (Lally et al., 2010: saltarse un día no frena el
  *   hábito; la inconstancia sí): días distintos con fuerza en la semana, cualquier día. Meta = días
  *   de gimnasio del plan (4); con meta − 1 hay un premio menor. Fin de semana activo (fuerza o
@@ -38,7 +39,7 @@ export const ATTRIBUTE_INFO: Record<AttributeKey, { short: string; name: string;
   DIS: { short: 'DIS', name: 'Disciplina', source: 'días entrenados, semana cumplida (4 días, cualquier día), fin de semana activo y racha semanal', available: true },
   NUC: { short: 'NÚC', name: 'Núcleo', source: 'sesiones de core', available: true },
   RES: { short: 'RES', name: 'Resistencia', source: 'caminadora: sesiones de ≥20 min y semanas de 150 y 300 min', available: true },
-  VIT: { short: 'VIT', name: 'Vitalidad', source: 'nutrición e hidratación (Fase 3)', available: false },
+  VIT: { short: 'VIT', name: 'Vitalidad', source: 'proteína cumplida, kcal en rango, semanas constantes, pesajes e InBody', available: true },
 };
 
 export interface HistoryWorkout {
@@ -58,6 +59,15 @@ export interface AttributeInput {
   now: Date;
   /** Sesiones de caminadora (Fase 2). */
   cardio?: Array<{ at: string; minutes: number; speedKmh: number; inclinePct: number }>;
+  /** Nutrición (Fase 3): días registrados, metas, días con pesaje e InBody. */
+  nutrition?: VitalityInput;
+}
+
+export interface VitalityInput {
+  days: Array<{ localDate: string; kcal: number; proteinG: number; logged: boolean }>;
+  targets: { kcal: number; proteinG: number };
+  weighDays: string[];
+  inbody: string[];
 }
 
 type EventKind =
@@ -72,7 +82,12 @@ type EventKind =
   | 'plan_session'
   | 'cardio'
   | 'cardio_week'
-  | 'cardio_week_high';
+  | 'cardio_week_high'
+  | 'protein_day'
+  | 'kcal_day'
+  | 'nutrition_week'
+  | 'weigh_week'
+  | 'inbody';
 
 export const CARDIO_SESSION_MIN = 20;
 export const CARDIO_WEEK_MIN = 150;
@@ -83,6 +98,63 @@ export const WEEKEND_CARDIO_MIN = 10;
 export const DEFAULT_WEEKLY_TARGET = 4;
 /** Series completadas para que una sesión cuente como día de entrenamiento. */
 export const MIN_SETS_FOR_DAY = 3;
+
+/** Proteína ≥ 90 % de la meta cuenta como día cumplido. */
+export const PROTEIN_HIT = 0.9;
+/** Kcal dentro de ±10 % de la meta. */
+export const KCAL_TOLERANCE = 0.1;
+/** Semana constante: ≥5 días registrados, ≥4 con proteína y ≥4 con kcal en rango. */
+export const NUTRITION_WEEK = { logged: 5, protein: 4, kcal: 4 };
+/** Semana con ≥4 pesajes (el mantenimiento real necesita pesajes frecuentes). */
+export const WEIGH_WEEK_DAYS = 4;
+/** Un InBody da punto como máximo cada 21 días (se mide una vez al mes). */
+export const INBODY_MIN_GAP_DAYS = 21;
+
+/** Instante en que termina un día local (00:00–01:00 del día siguiente en Santiago). */
+const endOfDay = (key: string) => {
+  const d = new Date(`${key}T04:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString();
+};
+
+/** Hechos de nutrición que pueden dar puntos de VIT (solo días ya terminados). */
+export function vitalityEvents(n: VitalityInput): ActivityEvent[] {
+  const events: ActivityEvent[] = [];
+  const fmt = (x: number) => Math.round(x).toLocaleString('es-CL');
+  const week = new Map<string, { logged: number; protein: number; kcal: number; done: boolean }>();
+  for (const d of [...n.days].filter((x) => x.logged).sort((a, b) => a.localDate.localeCompare(b.localDate))) {
+    const at = endOfDay(d.localDate);
+    const proteinOk = d.proteinG >= n.targets.proteinG * PROTEIN_HIT;
+    const kcalOk = Math.abs(d.kcal - n.targets.kcal) <= n.targets.kcal * KCAL_TOLERANCE;
+    if (proteinOk) events.push({ attr: 'VIT', kind: 'protein_day', weight: 1, at, muscle: null, reason: `proteína ${fmt(d.proteinG)}/${n.targets.proteinG} g` });
+    if (kcalOk) events.push({ attr: 'VIT', kind: 'kcal_day', weight: 1, at, muscle: null, reason: `kcal en rango (${fmt(d.kcal)})` });
+    const wk = isoWeekStart(new Date(`${d.localDate}T12:00:00Z`));
+    const w = week.get(wk) ?? { logged: 0, protein: 0, kcal: 0, done: false };
+    w.logged++;
+    if (proteinOk) w.protein++;
+    if (kcalOk) w.kcal++;
+    if (!w.done && w.logged >= NUTRITION_WEEK.logged && w.protein >= NUTRITION_WEEK.protein && w.kcal >= NUTRITION_WEEK.kcal) {
+      w.done = true;
+      events.push({ attr: 'VIT', kind: 'nutrition_week', weight: 3, at, muscle: null, reason: 'semana de nutrición constante' });
+    }
+    week.set(wk, w);
+  }
+  const weighs = new Map<string, number>();
+  for (const day of [...new Set(n.weighDays)].sort()) {
+    const wk = isoWeekStart(new Date(`${day}T12:00:00Z`));
+    const c = (weighs.get(wk) ?? 0) + 1;
+    weighs.set(wk, c);
+    if (c === WEIGH_WEEK_DAYS) events.push({ attr: 'VIT', kind: 'weigh_week', weight: 1, at: endOfDay(day), muscle: null, reason: `${WEIGH_WEEK_DAYS} pesajes en la semana` });
+  }
+  let lastIb = -Infinity;
+  for (const at of [...n.inbody].sort()) {
+    const t = Date.parse(at);
+    if (t - lastIb < INBODY_MIN_GAP_DAYS * DAY) continue;
+    lastIb = t;
+    events.push({ attr: 'VIT', kind: 'inbody', weight: 2, at, muscle: null, reason: 'InBody registrado' });
+  }
+  return events;
+}
 
 /** Racha semanal con un comodín: tras cada semana cumplida, cuántas lleva seguidas. */
 export function weeklyStreaks(metWeeks: string[]): Map<string, number> {
@@ -285,6 +357,7 @@ export function activityEvents(input: AttributeInput): ActivityEvent[] {
       events.push({ attr: 'DIS', kind: 'streak', weight: 2, at: metAt.get(week)!, muscle: null, reason: `racha de ${n} semanas cumplidas` });
     }
   }
+  if (input.nutrition) events.push(...vitalityEvents(input.nutrition));
   return events.sort((a, b) => a.at.localeCompare(b.at));
 }
 
@@ -365,12 +438,20 @@ export function computeAttributes(input: AttributeInput): AttributeState {
   const last = lastTrained(input.workouts, input.now);
   const nowT = input.now.getTime();
   const lastCardio = Math.max(0, ...(input.cardio ?? []).map((c) => Date.parse(c.at)).filter((t) => t <= nowT));
+  const lastMeal = Math.max(
+    0,
+    ...(input.nutrition?.days ?? []).filter((d) => d.logged).map((d) => Date.parse(`${d.localDate}T12:00:00Z`)).filter((t) => t <= nowT),
+  );
   const points: AttributePoint[] = allocatePoints(input).map((p) => {
     // Nivel perdido por penitencia: sus 3 puntos se pierden hasta recuperarlo
     if (p.level > level) return { ...p, active: false, recover: `recupera el nivel ${p.level}` };
     if (p.attr === 'RES') {
       const off = !lastCardio || nowT - lastCardio > LOSS_DAYS * DAY;
       return { ...p, active: !off, recover: off ? 'vuelve a la caminadora para recuperarlo' : null };
+    }
+    if (p.attr === 'VIT') {
+      const off = !lastMeal || nowT - lastMeal > LOSS_DAYS * DAY;
+      return { ...p, active: !off, recover: off ? 'vuelve a registrar tu alimentación para recuperarlo' : null };
     }
     if (p.attr === 'DIS' || !p.muscle) return { ...p, active: true, recover: null };
     const t = last.get(p.muscle);

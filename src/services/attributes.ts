@@ -8,6 +8,7 @@ import { OPTIONAL_DAYS } from '@/features/training/defaultPlan';
 import { getLibraryExercise, type MuscleGroup } from '@/features/exercises/library';
 import { isoWeekStart } from '@/lib/time';
 import { awardXp } from './xp';
+import { loadVitalityInput } from './nutrition';
 import {
   computeAttributes,
   recoveredPoints,
@@ -93,6 +94,7 @@ export async function loadAttributeInput(db: Db, profileId: string, now: Date = 
         [profileId],
       )
     ).map((c) => ({ at: c.started_at, minutes: c.minutes, speedKmh: c.speed_kmh, inclinePct: c.incline_pct })),
+    nutrition: await loadVitalityInput(db, profileId),
   };
 }
 

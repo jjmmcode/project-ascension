@@ -22,4 +22,4 @@ Cada etapa termina con: `npm run typecheck` ✅ · `npm test` ✅ · bundle Andr
 | Utilidades | Copia de seguridad JSON, temporizador de descanso, sugerencia de progresión | ✅ |
 | Entrega 3 | Penitencia, emblema roto, modo descanso, XP doble de regreso, sonidos | ✅ |
 | Fase 2 | Caminadora: kcal ACSM, RES, eje Cardio, línea para Fitia | ✅ |
-| Fase 3 | Nutrición e hidratación (VIT) | ⏳ |
+| Fase 3 | Nutrición vía Health Connect (Fitia), mantenimiento real, InBody mensual, atributo VIT (ver NUTRITION.md) | ✅ |

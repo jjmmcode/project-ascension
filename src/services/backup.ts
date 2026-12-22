@@ -29,6 +29,7 @@ const ORDER = [
   'workouts',
   'workout_sets',
   'cardio_sessions',
+  'nutrition_days',
   'foods',
   'food_logs',
   'water_logs',
