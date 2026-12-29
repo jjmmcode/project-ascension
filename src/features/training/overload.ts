@@ -58,35 +58,46 @@ export interface ExerciseOverload {
   secondsDelta: number;
   /** Cambio de volumen (peso × reps) en %, solo si ambos tienen peso; null si no aplica. */
   volumePct: number | null;
+  /** Reps (o segundos) de más frente a las mismas series de la última vez, sin bajar la carga. */
+  matchedDelta: number;
 }
 
 const volume = (sets: SetLike[]) => sets.reduce((a, s) => a + (s.weightKg ?? 0) * (s.repetitions ?? 0), 0);
 
 /**
- * Resumen del ejercicio frente a la última vez (solo series hechas). Mejora si alguna serie subió
- * y no bajaron más de las que subieron.
+ * Resumen del ejercicio frente a la última vez (solo series hechas). Mejora si:
+ * - alguna serie subió y no bajaron más de las que subieron, o
+ * - con la misma carga (ninguna serie más liviana) sumas más reps/segundos en las mismas series,
+ *   aunque alguna serie suelta baje (p. ej. 12-9-8-7 → 11-11-10-10).
  */
 export function compareExercise(last: SetLike[], current: SetLike[]): ExerciseOverload | null {
   const done = current.filter((s) => s.completed !== false);
   if (!last.length || !done.length) return null;
   let setsUp = 0;
   let setsDown = 0;
+  let matchedDelta = 0;
+  let noLighter = true;
   for (const s of done) {
     const c = compareSet(previousFor(last, s.setNumber), s);
     if (c?.kind === 'up') setsUp++;
     if (c?.kind === 'down') setsDown++;
+    if (c) {
+      if (c.loadDeltaKg < -EPS) noLighter = false;
+      matchedDelta += s.exerciseType === 'time' ? c.secondsDelta : c.repsDelta;
+    }
   }
   const sum = (xs: SetLike[], f: (s: SetLike) => number) => xs.reduce((a, s) => a + f(s), 0);
   const vPrev = volume(last);
   const vCur = volume(done);
   const hasWeight = done[0]!.loadMode === 'external' && vPrev > 0 && vCur > 0;
   return {
-    improved: setsUp > 0 && setsUp >= setsDown,
+    improved: (setsUp > 0 && setsUp >= setsDown) || (noLighter && matchedDelta > 0),
     setsUp,
     setsDown,
     repsDelta: sum(done, (s) => s.repetitions ?? 0) - sum(last, (s) => s.repetitions ?? 0),
     secondsDelta: sum(done, (s) => s.durationSeconds ?? 0) - sum(last, (s) => s.durationSeconds ?? 0),
     volumePct: hasWeight ? ((vCur - vPrev) / vPrev) * 100 : null,
+    matchedDelta: noLighter ? matchedDelta : 0,
   };
 }
 

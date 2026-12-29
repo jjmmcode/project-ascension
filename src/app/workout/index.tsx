@@ -19,6 +19,7 @@ import { findOption } from '@/features/training/exerciseOptions';
 import { getLibraryExercise } from '@/features/exercises/library';
 import { sessionSuggestions, sessionTargets } from '@/services/plan';
 import type { Suggestion } from '@/features/training/progression';
+import { adherence, goalReps, repDrop, setStatus } from '@/features/training/adherence';
 import { compareExercise, compareSet, previousFor, OVERLOAD_XP_CAP, type SetComparison, type ExerciseOverload } from '@/features/training/overload';
 import { bestSet, isRecord, RECORD_XP_CAP, sessionWeeksAgo, trendVs, type HistorySession } from '@/features/training/records';
 import { RestTimer, restSecondsFor } from '@/features/training/RestTimer';
@@ -68,6 +69,8 @@ interface SetRowProps {
   unit?: WeightUnit;
   /** Misma serie de la última vez que hiciste el ejercicio (sobrecarga progresiva). */
   prev?: WorkoutSet;
+  /** Reps objetivo por serie (para marcar «cumplida» o «casi»). */
+  goal?: number | null;
   /** Mejor serie de siempre antes de hoy (récord personal). */
   record?: WorkoutSet | null;
 }
@@ -94,7 +97,7 @@ function overloadText(c: SetComparison, set: WorkoutSet, unit: WeightUnit): stri
   return set.exerciseType === 'time' ? `↑ +${c.secondsDelta} s` : `↑ ${reps(c.repsDelta)}`;
 }
 
-function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = null, unit: unitProp = 'kg', prev, record = null }: SetRowProps) {
+function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = null, unit: unitProp = 'kg', prev, record = null, goal = null }: SetRowProps) {
   const db = useSQLiteContext();
   // Dominadas y fondos: cada serie puede ir con lastre (+) o con asistencia (−).
   const canSwitch = set.loadMode === 'bodyweight';
@@ -312,6 +315,19 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
           </AppText>
         ) : null}
         {(() => {
+          if (!set.completed || timed) return null;
+          const st = setStatus(set.repetitions, goal);
+          if (!st) return null;
+          const missing = (goal ?? 0) - (set.repetitions ?? 0);
+          return (
+            <AppText variant="caption" color={st === 'done' ? colors.success : colors.cyan} style={styles.effective}>
+              {st === 'done'
+                ? `✅ Objetivo cumplido (${set.repetitions}/${goal})`
+                : `🎯 Casi: ${set.repetitions}/${goal}, a ${missing} rep${missing === 1 ? '' : 's'} (esfuerzo efectivo)`}
+            </AppText>
+          );
+        })()}
+        {(() => {
           if (!set.completed) return null;
           const c = compareSet(prev, set);
           const text = c ? overloadText(c, set, unit) : null;
@@ -375,11 +391,36 @@ function TrendLine({ history, current, unit }: { history: HistorySession[]; curr
   );
 }
 
+/** % del objetivo de reps de hoy frente a la última vez, y pista de descanso si las reps caen mucho. */
+function AdherenceLine({ current, last, goal, plannedSets }: { current: WorkoutSet[]; last: WorkoutSet[]; goal: number | null; plannedSets: number }) {
+  const today = adherence(current.filter((s) => s.completed), goal, plannedSets);
+  if (!today) return null;
+  const before = adherence(last, goal, plannedSets);
+  const diff = before ? today.pct - before.pct : null;
+  const allDone = current.every((s) => s.completed);
+  const drop = allDone ? repDrop(current) : null;
+  return (
+    <View style={styles.trend}>
+      <AppText variant="caption" color={diff != null && diff > 0 ? colors.success : colors.cyan}>
+        🎯 Objetivo: {today.reps}/{today.goalTotal} reps ({today.pct} %)
+        {before ? ` · última vez ${before.reps}/${before.goalTotal} (${before.pct} %)` : ''}
+        {diff != null && diff !== 0 ? ` · ${diff > 0 ? '+' : ''}${diff} pts` : ''}
+      </AppText>
+      {drop ? (
+        <AppText variant="caption" color={colors.textFaint}>
+          ⏱ Tus reps bajaron de {drop.first} a {drop.last}: con 2–3 min de descanso en este ejercicio sostendrías más reps por serie.
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
 /** Resumen de sobrecarga progresiva de un ejercicio frente a la última vez. */
 function overloadSummaryText(r: ExerciseOverload): string {
   const parts: string[] = [];
   if (r.volumePct != null && Math.abs(r.volumePct) >= 0.5) parts.push(`${r.volumePct > 0 ? '+' : ''}${formatNumber(r.volumePct, 0)} % de volumen`);
   if (r.repsDelta) parts.push(`${r.repsDelta > 0 ? '+' : ''}${r.repsDelta} reps en total`);
+  else if (r.matchedDelta > 0) parts.push(`+${r.matchedDelta} reps en las mismas series`);
   if (r.secondsDelta) parts.push(`${r.secondsDelta > 0 ? '+' : ''}${r.secondsDelta} s en total`);
   parts.push(`${r.setsUp} serie${r.setsUp === 1 ? '' : 's'} mejor${r.setsUp === 1 ? '' : 'es'}`);
   return parts.join(' · ');
@@ -971,6 +1012,7 @@ export default function WorkoutSessionScreen() {
                 barKg={barFor(barWeights, exerciseId)}
                 unit={units[exerciseId] ?? 'kg'}
                 prev={previousFor(lastByExercise.get(exerciseId) ?? [], s.setNumber) as WorkoutSet | undefined}
+                goal={goalReps(suggestions.get(exerciseId)?.suggestion, target?.target)}
                 record={
                   // Récord a batir: el de siempre más las series de hoy anteriores a esta (solo se marca la primera que lo supera)
                   bestSet([
@@ -983,6 +1025,12 @@ export default function WorkoutSessionScreen() {
                 onDelete={(x) => void deleteSet(x)}
               />
             ))}
+            <AdherenceLine
+              current={list}
+              last={lastByExercise.get(exerciseId) ?? []}
+              goal={goalReps(suggestions.get(exerciseId)?.suggestion, target?.target)}
+              plannedSets={target?.sets ?? list.length}
+            />
             <TrendLine history={historyByExercise.get(exerciseId) ?? []} current={list} unit={units[exerciseId] ?? 'kg'} />
             {list.every((x) => x.completed) ? (
               <OverloadSummary result={compareExercise(lastByExercise.get(exerciseId) ?? [], list)} unitLabel={units[exerciseId] ?? 'kg'} />

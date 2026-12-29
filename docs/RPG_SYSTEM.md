@@ -26,7 +26,7 @@ El nivel mide constancia; la fuerza real la miden los exámenes de rango (más a
 | Acción | XP | Tope diario |
 |---|---|---|
 | Entrenamiento completado (≥ 3 series marcadas como hechas) | 100 | 1 por día (el 2.º del día se guarda, sin XP) |
-| Sobrecarga progresiva: ejercicio que mejora frente a la última vez (más peso o más reps; Plotkin et al. 2022) | 10 por ejercicio | 50 por día |
+| Sobrecarga progresiva: ejercicio que mejora frente a la última vez (más peso o más reps; Plotkin et al. 2022). También cuenta sumar más reps en las mismas series sin bajar el peso, aunque una serie suelta baje (12-9-8-7 → 11-11-10-10) | 10 por ejercicio | 50 por día |
 | Récord personal: mejor serie de siempre en un ejercicio (más carga, o igual carga con más reps; sin 1RM estimado) | 15 por ejercicio | 45 por día |
 | Registrar comida | 10 | 4 por día |
 | Objetivo de hidratación alcanzado | 20 | 1 por día |
@@ -69,3 +69,11 @@ músculo antes del domingo; +50 XP una vez por semana, entregados al terminar la
 ## VIT · Vitalidad (Fase 3)
 
 Se gana con la nutrición leída de Fitia vía Health Connect: días con la proteína cumplida (≥90 %), días con las kcal a ±10 % de la meta, semanas constantes, semanas con ≥4 pesajes e InBody mensual. Se pierde tras 6 semanas sin registrar comida. Detalle en [NUTRITION.md](NUTRITION.md).
+
+## Cumplimiento del objetivo (sin XP propio)
+
+- Cada serie hecha se marca **✅ cumplida** (llega a las reps objetivo) o **🎯 casi** (a 1–2 reps): terminar a 1–2 reps del fallo da hipertrofia similar a llegar al fallo (Refalo et al., 2024).
+- Por ejercicio: **% del objetivo** (series × reps, sin que las reps de más compensen otra serie) frente a la última vez.
+- Si las reps caen 4 o más de la primera a la última serie, se sugiere descansar 2–3 min en ese ejercicio (con 1 min las reps caen más; Senna et al., 2011).
+- No da XP aparte: premiaría estancarse, y cuando el % sube con el mismo peso ya cuenta como sobrecarga.
+- Se descartaron el método escalera / pirámide / rest-pause como función: con el volumen igualado no dan más hipertrofia (Angleri et al., 2017; Davies et al., 2021).
