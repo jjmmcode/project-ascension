@@ -19,7 +19,7 @@ import { findOption } from '@/features/training/exerciseOptions';
 import { getLibraryExercise } from '@/features/exercises/library';
 import { sessionSuggestions, sessionTargets } from '@/services/plan';
 import type { Suggestion } from '@/features/training/progression';
-import { adherence, goalReps, repDrop, setStatus } from '@/features/training/adherence';
+import { adherenceVsLast, goalReps, repDrop, setStatus } from '@/features/training/adherence';
 import { compareExercise, compareSet, previousFor, OVERLOAD_XP_CAP, type SetComparison, type ExerciseOverload } from '@/features/training/overload';
 import { bestSet, isRecord, RECORD_XP_CAP, sessionWeeksAgo, trendVs, type HistorySession } from '@/features/training/records';
 import { RestTimer, restSecondsFor } from '@/features/training/RestTimer';
@@ -86,8 +86,9 @@ function setLabel(s: WorkoutSet, unit: WeightUnit): string {
 /** Texto del indicador de sobrecarga; null si bajó (no se marca en rojo). */
 function overloadText(c: SetComparison, set: WorkoutSet, unit: WeightUnit): string | null {
   const reps = (n: number) => `${n > 0 ? '+' : ''}${n} rep${Math.abs(n) === 1 ? '' : 's'}`;
-  if (c.kind === 'same') return '= igual que la última vez';
+  if (c.kind === 'same') return c.e1rmPct != null ? '= fuerza estimada similar (menos peso, más reps)' : '= igual que la última vez';
   if (c.kind === 'down') return null;
+  if (c.loadDeltaKg < -0.05 && c.e1rmPct != null) return `↑ fuerza estimada +${formatNumber(c.e1rmPct, 1)} % (menos peso, más reps)`;
   if (c.loadDeltaKg > 0.05) {
     const amount = formatNumber(set.loadMode === 'assisted' ? c.loadDeltaKg : toUnit(c.loadDeltaKg, unit)!, 2);
     const loadPart = set.loadMode === 'assisted' ? `↑ −${amount} kg de asistencia` : `↑ +${amount} ${unit}`;
@@ -322,7 +323,7 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
           return (
             <AppText variant="caption" color={st === 'done' ? colors.success : colors.cyan} style={styles.effective}>
               {st === 'done'
-                ? `✅ Objetivo cumplido (${set.repetitions}/${goal})`
+                ? `✅ Objetivo cumplido (${set.repetitions}/${goal})${missing < 0 ? ` · +${-missing} extra` : ''}`
                 : `🎯 Casi: ${set.repetitions}/${goal}, a ${missing} rep${missing === 1 ? '' : 's'} (esfuerzo efectivo)`}
             </AppText>
           );
@@ -358,6 +359,8 @@ function TrendLine({ history, current, unit }: { history: HistorySession[]; curr
   const past = sessionWeeksAgo(history, now, 4);
   const base = done.length ? done : (history[history.length - 1]?.sets ?? []);
   const t = past ? trendVs(past, base, now) : null;
+  // A mitad del ejercicio el volumen aún no es comparable
+  const finished = !done.length || done.length >= current.length;
   const parts: string[] = [];
   if (t) {
     const loadDelta = t.bestLoadDeltaKg;
@@ -368,9 +371,10 @@ function TrendLine({ history, current, unit }: { history: HistorySession[]; curr
     } else if (t.bestEffortDelta) {
       parts.push(`${t.bestEffortDelta > 0 ? '+' : ''}${t.bestEffortDelta} ${record.exerciseType === 'time' ? 's' : 'reps'} en la mejor serie`);
     } else parts.push('misma mejor serie');
-    if (t.volumePct != null && Math.abs(t.volumePct) >= 0.5) parts.push(`${t.volumePct > 0 ? '+' : ''}${formatNumber(t.volumePct, 0)} % de volumen`);
+    if (t.e1rmPct != null && Math.abs(t.e1rmPct) >= 0.5) parts.push(`fuerza estimada ${t.e1rmPct > 0 ? '+' : ''}${formatNumber(t.e1rmPct, 0)} %`);
+    if (finished && t.volumePct != null && Math.abs(t.volumePct) >= 0.5) parts.push(`${t.volumePct > 0 ? '+' : ''}${formatNumber(t.volumePct, 0)} % de volumen`);
   }
-  const up = t && (t.bestLoadDeltaKg > 0.05 || t.bestEffortDelta > 0 || (t.volumePct ?? 0) > 0);
+  const up = t && (t.bestLoadDeltaKg > 0.05 || t.bestEffortDelta > 0 || (t.e1rmPct ?? 0) > 0.5 || (finished && (t.volumePct ?? 0) > 0));
   return (
     <View style={styles.trend}>
       <AppText variant="caption" color={colors.warning}>
@@ -393,17 +397,14 @@ function TrendLine({ history, current, unit }: { history: HistorySession[]; curr
 
 /** % del objetivo de reps de hoy frente a la última vez, y pista de descanso si las reps caen mucho. */
 function AdherenceLine({ current, last, goal, plannedSets }: { current: WorkoutSet[]; last: WorkoutSet[]; goal: number | null; plannedSets: number }) {
-  const today = adherence(current.filter((s) => s.completed), goal, plannedSets);
+  const { today, before, finished, diff } = adherenceVsLast(current, last, goal, plannedSets);
   if (!today) return null;
-  const before = adherence(last, goal, plannedSets);
-  const diff = before ? today.pct - before.pct : null;
-  const allDone = current.every((s) => s.completed);
-  const drop = allDone ? repDrop(current) : null;
+  const drop = finished ? repDrop(current) : null;
   return (
     <View style={styles.trend}>
       <AppText variant="caption" color={diff != null && diff > 0 ? colors.success : colors.cyan}>
-        🎯 Objetivo: {today.reps}/{today.goalTotal} reps ({today.pct} %)
-        {before ? ` · última vez ${before.reps}/${before.goalTotal} (${before.pct} %)` : ''}
+        🎯 {finished ? 'Objetivo' : 'Hasta ahora'}: {today.reps}/{today.goalTotal} reps ({today.pct} %)
+        {before ? ` · última vez ${finished ? '' : 'en las mismas series '}${before.reps}/${before.goalTotal} (${before.pct} %)` : ''}
         {diff != null && diff !== 0 ? ` · ${diff > 0 ? '+' : ''}${diff} pts` : ''}
       </AppText>
       {drop ? (

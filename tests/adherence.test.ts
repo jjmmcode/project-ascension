@@ -1,5 +1,6 @@
-import { adherence, goalReps, repDrop, setStatus } from '@/features/training/adherence';
-import { compareExercise, type SetLike } from '@/features/training/overload';
+import { adherence, adherenceVsLast, goalReps, repDrop, setStatus } from '@/features/training/adherence';
+import { compareExercise, compareSet, e1rm, type SetLike } from '@/features/training/overload';
+import { bestE1rm, byPeriod } from '@/features/training/records';
 
 const set = (n: number, reps: number, kg = 50): SetLike => ({
   setNumber: n,
@@ -33,8 +34,8 @@ describe('cumplimiento del objetivo', () => {
   it('press de pecho 4×12: 12-9-8-7 (75 %) → 11-11-10-10 (88 %)', () => {
     expect(adherence(series([12, 9, 8, 7]), 12, 4)).toEqual({ reps: 36, goalTotal: 48, pct: 75 });
     expect(adherence(series([11, 11, 10, 10]), 12, 4)).toEqual({ reps: 42, goalTotal: 48, pct: 88 });
-    // las reps de más no compensan otra serie
-    expect(adherence(series([15, 9]), 12, 2)!.reps).toBe(21);
+    // las reps de más cuentan (el % puede pasar de 100)
+    expect(adherence(series([13, 10, 10, 11]), 10, 4)).toEqual({ reps: 44, goalTotal: 40, pct: 110 });
   });
 
   it('sugiere más descanso si las reps caen 4 o más', () => {
@@ -55,5 +56,47 @@ describe('sobrecarga con las mismas series', () => {
   });
   it('menos reps totales con el mismo peso no es sobrecarga', () => {
     expect(compareExercise(series([12, 10, 10]), series([11, 11, 9]))!.improved).toBe(false);
+  });
+});
+
+describe('comparación justa a mitad de sesión', () => {
+  it('con 1 serie hecha compara solo contra la primera serie de la última vez (no −75 pts)', () => {
+    const current = [set(1, 13, 22.7), { ...set(2, 10, 22.7), completed: false }, { ...set(3, 10, 22.7), completed: false }];
+    const r = adherenceVsLast(current, series([15, 12, 12, 11], 27.2), 10, 4);
+    expect(r.finished).toBe(false);
+    expect(r.today).toEqual({ reps: 13, goalTotal: 10, pct: 130 });
+    expect(r.before).toEqual({ reps: 15, goalTotal: 10, pct: 150 });
+  });
+  it('al terminar compara el objetivo completo', () => {
+    const r = adherenceVsLast(series([11, 11, 10, 10]), series([12, 9, 8, 7]), 12, 4);
+    expect(r.finished).toBe(true);
+    expect(r.diff).toBe(13);
+  });
+});
+
+describe('fuerza estimada al cambiar el peso', () => {
+  it('Epley: 60 lb × 15 ≈ 90 lb', () => {
+    expect(e1rm(60, 15)).toBeCloseTo(90, 5);
+  });
+  it('menos peso con muchas más reps cuenta como progreso si la fuerza estimada sube >2 %', () => {
+    // 50 kg × 8 (63,3) → 45 kg × 14 (66) = +4,2 %
+    const c = compareSet(set(1, 8, 50), set(1, 14, 45))!;
+    expect(c.kind).toBe('up');
+    expect(c.e1rmPct).toBeCloseTo(4.2, 1);
+  });
+  it('dentro de ±2 % es igual; si baja más, es bajada (13 × 50 lb tras 15 × 60 lb)', () => {
+    expect(compareSet(set(1, 10, 50), set(1, 12, 47.5))!.kind).toBe('same');
+    expect(compareSet(set(1, 15, 27.2), set(1, 13, 22.7))!.kind).toBe('down');
+  });
+  it('el gráfico usa la mayor fuerza estimada del periodo', () => {
+    expect(bestE1rm(series([10, 12], 50))).toBeCloseTo(70, 5);
+    const pts = byPeriod(
+      [
+        { workoutId: 'a', startedAt: '2026-12-01T20:00:00.000Z', sets: series([10, 10], 50) },
+        { workoutId: 'b', startedAt: '2026-12-08T20:00:00.000Z', sets: series([13, 12], 50) },
+      ],
+      'week',
+    );
+    expect(pts.map((p) => Math.round(p.e1rmKg!))).toEqual([67, 72]);
   });
 });

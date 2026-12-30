@@ -21,6 +21,8 @@ export type OverloadKind = 'up' | 'same' | 'down';
 
 export interface SetComparison {
   kind: OverloadKind;
+  /** Cambio de fuerza estimada (Epley) en %, solo si bajó el peso de una serie con peso externo. */
+  e1rmPct: number | null;
   /** Cambio de carga en kg (positivo = más exigente; en asistida, menos asistencia). */
   loadDeltaKg: number;
   repsDelta: number;
@@ -28,6 +30,18 @@ export interface SetComparison {
 }
 
 const EPS = 0.05;
+/** Margen de la fuerza estimada: ±2 % se considera igual (las fórmulas tienen error de unos kg). */
+export const E1RM_TOLERANCE = 0.02;
+
+/**
+ * Fuerza estimada (1RM) con la fórmula de Epley: peso × (1 + reps/30). Solo para comparar series
+ * con distinto peso; es más precisa con menos de 10 reps (Mayhew et al., 2008; DiStasio, 2014).
+ */
+export const e1rm = (kg: number, reps: number) => kg * (1 + reps / 30);
+const e1rmOf = (s: SetLike) =>
+  s.loadMode === 'external' && s.exerciseType === 'reps' && (s.weightKg ?? 0) > 0 && (s.repetitions ?? 0) > 0
+    ? e1rm(s.weightKg!, s.repetitions!)
+    : null;
 
 /** Carga "efectiva" comparable: en asistida, menos asistencia es más carga. */
 const load = (s: SetLike) => (s.loadMode === 'assisted' ? -(s.assistanceKg ?? 0) : (s.weightKg ?? 0));
@@ -38,11 +52,21 @@ export function compareSet(prev: SetLike | undefined, cur: SetLike): SetComparis
   const repsDelta = (cur.repetitions ?? 0) - (prev.repetitions ?? 0);
   const secondsDelta = (cur.durationSeconds ?? 0) - (prev.durationSeconds ?? 0);
   let kind: OverloadKind;
+  let e1rmPct: number | null = null;
   if (loadDeltaKg > EPS) kind = 'up';
-  else if (loadDeltaKg < -EPS) kind = 'down';
+  else if (loadDeltaKg < -EPS) {
+    // Menos peso: cuenta como progreso si la fuerza estimada sube (p. ej. muchas más reps)
+    const a = e1rmOf(prev);
+    const b = e1rmOf(cur);
+    if (a && b) {
+      const r = b / a - 1;
+      e1rmPct = Math.round(r * 1000) / 10;
+      kind = r > E1RM_TOLERANCE ? 'up' : r >= -E1RM_TOLERANCE ? 'same' : 'down';
+    } else kind = 'down';
+  }
   else if (cur.exerciseType === 'time') kind = secondsDelta > 0 ? 'up' : secondsDelta < 0 ? 'down' : 'same';
   else kind = repsDelta > 0 ? 'up' : repsDelta < 0 ? 'down' : 'same';
-  return { kind, loadDeltaKg, repsDelta, secondsDelta };
+  return { kind, e1rmPct, loadDeltaKg, repsDelta, secondsDelta };
 }
 
 /** Serie de la última vez con el mismo número; si había menos series, la última de esa vez. */

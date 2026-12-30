@@ -25,6 +25,7 @@ export function ProgressChart({ profileId, exerciseId }: { profileId: string; ex
   const [history, setHistory] = useState<HistorySession[]>([]);
   const [unit, setUnit] = useState<WeightUnit>('kg');
   const [period, setPeriod] = useState<'week' | 'month'>('week');
+  const [metric, setMetric] = useState<'strength' | 'volume' | 'best'>('strength');
 
   useFocusEffect(
     useCallback(() => {
@@ -38,9 +39,30 @@ export function ProgressChart({ profileId, exerciseId }: { profileId: string; ex
 
   const usesLoad = points.some((p) => Math.abs(p.bestLoadKg) > 0.05);
   const assisted = points.some((p) => p.bestLoadKg < -0.05);
+  // Con peso externo: fuerza estimada (sube con más peso o con más reps), volumen o peso máximo
+  const external = usesLoad && !assisted && points.some((p) => p.e1rmKg != null);
+  const m = external ? metric : 'best';
   const value = (p: PeriodPoint) =>
-    usesLoad ? (assisted ? -p.bestLoadKg : (toUnit(p.bestLoadKg, unit) ?? 0)) : p.bestEffort;
-  const valueUnit = usesLoad ? (assisted ? 'kg asist.' : unit) : points[0]?.best?.exerciseType === 'time' ? 's' : 'reps';
+    m === 'strength'
+      ? (toUnit(p.e1rmKg ?? 0, unit) ?? 0)
+      : m === 'volume'
+        ? (toUnit(p.volumeKg, unit) ?? 0)
+        : usesLoad
+          ? assisted
+            ? -p.bestLoadKg
+            : (toUnit(p.bestLoadKg, unit) ?? 0)
+          : p.bestEffort;
+  const valueUnit = m !== 'best' || usesLoad ? (assisted ? 'kg asist.' : unit) : points[0]?.best?.exerciseType === 'time' ? 's' : 'reps';
+  const barText =
+    m === 'strength'
+      ? '1RM estimado de tu mejor serie (Epley): sube con más peso o con más reps. Aproximado; más fiable con menos de 10 reps'
+      : m === 'volume'
+        ? 'volumen total (series × reps × peso)'
+        : usesLoad
+          ? assisted
+            ? 'asistencia de tu mejor serie (más baja = mejor)'
+            : 'carga de tu mejor serie'
+          : 'tu mejor serie';
   const values = points.map(value);
   const max = Math.max(...values, 1);
   const min = assisted ? Math.min(...values) : 0;
@@ -69,8 +91,21 @@ export function ProgressChart({ profileId, exerciseId }: { profileId: string; ex
         onChange={(v) => setPeriod(v as 'week' | 'month')}
         color={colors.success}
       />
+      {external ? (
+        <ChoiceChips
+          label="Medir"
+          options={[
+            { value: 'strength', label: 'Fuerza estimada' },
+            { value: 'volume', label: 'Volumen' },
+            { value: 'best', label: 'Peso máx.' },
+          ]}
+          value={metric}
+          onChange={(v) => setMetric(v as 'strength' | 'volume' | 'best')}
+          color={colors.success}
+        />
+      ) : null}
       <AppText variant="caption" color={colors.textFaint}>
-        Barra: {usesLoad ? (assisted ? 'asistencia de tu mejor serie (más baja = mejor)' : 'carga de tu mejor serie') : 'tu mejor serie'} en {valueUnit}.
+        Barra: {barText} en {valueUnit}.
       </AppText>
       <View accessible accessibilityLabel={`Gráfico de progreso por ${period === 'week' ? 'semana' : 'mes'}`}>
         <Svg width={W} height={H}>
@@ -120,10 +155,11 @@ export function ProgressChart({ profileId, exerciseId }: { profileId: string; ex
       </View>
       {last && prev ? (
         <AppText variant="caption" color={better ? colors.success : colors.textMuted}>
-          {period === 'week' ? 'Esta semana vs la anterior' : 'Este mes vs el anterior'}: mejor serie{' '}
+          {period === 'week' ? 'Esta semana vs la anterior' : 'Este mes vs el anterior'}:{' '}
+          {m === 'strength' ? 'fuerza estimada' : m === 'volume' ? 'volumen' : 'mejor serie'}{' '}
           {delta! >= 0 ? '+' : ''}
           {formatNumber(delta!, 1)} {valueUnit}
-          {volDelta != null ? ` · volumen ${volDelta >= 0 ? '+' : ''}${formatNumber(volDelta, 0)} %` : ''} · {last.sessions} sesión
+          {m !== 'volume' && volDelta != null ? ` · volumen ${volDelta >= 0 ? '+' : ''}${formatNumber(volDelta, 0)} %` : ''} · {last.sessions} sesión
           {last.sessions === 1 ? '' : 'es'}
         </AppText>
       ) : (

@@ -10,6 +10,19 @@ import type { Suggestion } from './progression';
 import { repRange } from './progression';
 
 export const NEAR_REPS = 2;
+/**
+ * Comparación justa durante la sesión: con la sesión a medias se comparan solo las series hechas
+ * contra las mismas de la última vez; al terminar, el objetivo completo.
+ */
+export function adherenceVsLast(current: RepSet[], last: RepSet[], goal: number | null, plannedSets: number) {
+  const done = current.filter((s) => s.completed !== false && s.exerciseType === 'reps');
+  const finished = done.length >= current.length;
+  const n = finished ? Math.max(plannedSets, done.length) : done.length;
+  const today = adherence(done, goal, n);
+  const before = last.length ? adherence(last, goal, n) : null;
+  return { today, before, finished, diff: today && before ? today.pct - before.pct : null };
+}
+
 /** Caída de reps entre la primera y la última serie a partir de la cual se sugiere más descanso. */
 export const REST_HINT_DROP = 4;
 
@@ -41,12 +54,15 @@ export interface Adherence {
   pct: number;
 }
 
-/** % del objetivo (series × reps); las reps de más en una serie no compensan otra. */
+/**
+ * % del objetivo (series × reps). Las reps de más cuentan: hacer más de lo pedido es progreso,
+ * así que el % puede pasar de 100.
+ */
 export function adherence(sets: RepSet[], goal: number | null, plannedSets: number): Adherence | null {
   const done = sets.filter((s) => s.completed !== false && s.exerciseType === 'reps');
   if (!goal || !done.length) return null;
   const n = Math.max(plannedSets, 1);
-  const reps = done.slice(0, n).reduce((a, s) => a + Math.min(s.repetitions ?? 0, goal), 0);
+  const reps = done.slice(0, n).reduce((a, s) => a + (s.repetitions ?? 0), 0);
   const goalTotal = n * goal;
   return { reps, goalTotal, pct: Math.round((reps / goalTotal) * 100) };
 }

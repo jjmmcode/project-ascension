@@ -1,12 +1,13 @@
 /**
- * Récords y tendencia por ejercicio con números reales (sin 1RM estimado: con 10–20 reps las
- * fórmulas pierden precisión, LeSuer 1997; Reynolds 2006).
+ * Récords y tendencia por ejercicio. Los récords usan números reales (sin 1RM estimado: con 10–20
+ * reps las fórmulas pierden precisión, LeSuer 1997; Reynolds 2006). La fuerza estimada (Epley) se usa
+ * solo para comparar series con distinto peso y en el gráfico.
  * - Mejor serie: la de más carga; a igual carga, la de más reps (o más segundos).
  * - Récord: una serie que supera tu mejor serie de siempre.
  * - Tendencia: la última sesión de hace ≥ 4 semanas frente a la de hoy; y resúmenes por semana y mes.
  */
 import { isoWeekStart, localDateKey } from '@/lib/time';
-import type { SetLike } from '@/features/training/overload';
+import { e1rm, type SetLike } from '@/features/training/overload';
 
 export interface HistorySession {
   workoutId: string;
@@ -34,6 +35,18 @@ export function isRecord(previousBest: SetLike | null, set: SetLike): boolean {
   return !!previousBest && set.completed !== false && effort(set) > 0 && compareSets(set, previousBest) > 0;
 }
 
+/** Mayor fuerza estimada (Epley) entre las series con peso externo; null si no aplica. */
+export function bestE1rm(sets: SetLike[]): number | null {
+  let best: number | null = null;
+  for (const s of sets) {
+    if (s.completed === false || s.loadMode !== 'external' || s.exerciseType !== 'reps') continue;
+    if (!(s.weightKg && s.weightKg > 0 && s.repetitions && s.repetitions > 0)) continue;
+    const v = e1rm(s.weightKg, s.repetitions);
+    if (best == null || v > best) best = v;
+  }
+  return best;
+}
+
 export const volumeOf = (sets: SetLike[]) =>
   sets.filter((s) => s.completed !== false).reduce((a, s) => a + Math.max(0, s.weightKg ?? 0) * (s.repetitions ?? 0), 0);
 
@@ -54,6 +67,8 @@ export interface Trend {
   bestEffortDelta: number;
   /** % de cambio de volumen (peso × reps) entre sesiones; null si no aplica. */
   volumePct: number | null;
+  /** % de cambio de la fuerza estimada de la mejor serie; null si no aplica. */
+  e1rmPct: number | null;
   daysAgo: number;
 }
 
@@ -63,10 +78,13 @@ export function trendVs(past: HistorySession, current: SetLike[], now: Date): Tr
   if (!a || !b) return null;
   const vp = volumeOf(past.sets);
   const vc = volumeOf(current);
+  const ea = bestE1rm(past.sets);
+  const eb = bestE1rm(current);
   return {
     bestLoadDeltaKg: load(b) - load(a),
     bestEffortDelta: Math.abs(load(b) - load(a)) <= 0.05 ? effort(b) - effort(a) : 0,
     volumePct: vp > 0 && vc > 0 ? ((vc - vp) / vp) * 100 : null,
+    e1rmPct: ea && eb ? ((eb - ea) / ea) * 100 : null,
     daysAgo: Math.round((now.getTime() - Date.parse(past.startedAt)) / DAY),
   };
 }
@@ -78,6 +96,8 @@ export interface PeriodPoint {
   bestLoadKg: number;
   bestEffort: number;
   volumeKg: number;
+  /** Mayor fuerza estimada del periodo (kg); null si no lleva peso externo. */
+  e1rmKg: number | null;
   sessions: number;
 }
 
@@ -100,6 +120,7 @@ export function byPeriod(history: HistorySession[], period: 'week' | 'month'): P
         bestLoadKg: best ? load(best) : 0,
         bestEffort: best ? effort(best) : 0,
         volumeKg: volumeOf(all),
+        e1rmKg: bestE1rm(all),
         sessions: list.length,
       };
     });
