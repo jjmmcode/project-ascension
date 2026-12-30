@@ -84,3 +84,10 @@ Se gana con la nutrición leída de Fitia vía Health Connect: días con la prot
 - Las fórmulas son más precisas con menos de 10 reps (Mayhew et al., 2008), por eso solo se usan para comparar pesos distintos y en el gráfico; los récords siguen con números reales.
 - Gráfico de cada ejercicio: **Fuerza estimada** (por defecto), **Volumen** (series × reps × peso) o **Peso máx.**
 - La comparación con hace 4 semanas muestra la fuerza estimada y solo muestra el volumen cuando el ejercicio está terminado.
+
+## Calidad de la serie (técnica)
+
+- Al marcar una serie, un toque opcional: **🟢 Limpia** (buena técnica, 2+ reps en reserva), **🟡 Al límite** (0–1 reps en reserva) o **🔴 Forzada** (técnica perdida: impulso o recorrido incompleto). Basado en la escala RIR (Zourdos et al., 2016; Helms et al., 2016), simplificada porque estimar las reps en reserva tiene error de ~1 rep (Halperin et al., 2022).
+- Las **forzadas no cuentan** para la sobrecarga, el objetivo de reps, los récords, la fuerza estimada ni para subir de peso.
+- Si la mitad o más de las series de la última vez salieron forzadas, la sugerencia propone **bajar ~10 %** (redondeado al salto del equipo) y buscar reps controladas.
+- **Peso de trabajo**: el mayor peso de tus últimas 3 sesiones con una serie no forzada que llegó al menos a objetivo − 2 reps.

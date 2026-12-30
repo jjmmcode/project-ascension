@@ -13,11 +13,18 @@ export interface LastSet {
   repetitions: number | null;
   weightKg: number | null;
   assistanceKg: number | null;
+  /** 'forced' = técnica perdida (no cuenta para subir de peso). */
+  technique?: 'clean' | 'limit' | 'forced' | null;
 }
 
 export type Suggestion =
   | { kind: 'increase'; fromKg: number; toKg: number; reps: number; field: 'weight' | 'assistance' }
-  | { kind: 'reps'; kg: number | null; goalReps: number; field: 'weight' | 'assistance' };
+  | { kind: 'reps'; kg: number | null; goalReps: number; field: 'weight' | 'assistance' }
+  /** La mitad o más de las series salieron forzadas: bajar ~10 % y dominar la técnica. */
+  | { kind: 'decrease'; fromKg: number; toKg: number; goalReps: number; forced: number; field: 'weight' | 'assistance' };
+
+/** Bajada sugerida cuando la técnica se pierde (10 %: suficiente para recuperar el control). */
+export const TECHNIQUE_DROP = 0.1;
 
 /** "10–12" → [10, 12]; "12 por pierna" → [12, 12]; "30–45 s" → null (tiempo). */
 export function repRange(target: string): [number, number] | null {
@@ -51,8 +58,21 @@ export function suggestProgression(input: {
   const field = assisted ? 'assistance' : 'weight';
   const loads = input.lastSets.map((s) => (assisted ? s.assistanceKg : s.weightKg) ?? 0);
   const same = loads.every((l) => Math.abs(l - loads[0]!) < 0.01);
-  const allTop = input.lastSets.every((s) => (s.repetitions ?? 0) >= hi);
+  const forced = input.lastSets.filter((s) => s.technique === 'forced').length;
+  // Una serie forzada no cuenta como «tope alcanzado»
+  const allTop = input.lastSets.every((s) => (s.repetitions ?? 0) >= hi && s.technique !== 'forced');
   const kg = loads[0]!;
+
+  if (forced * 2 >= input.lastSets.length) {
+    const top = Math.max(...loads);
+    if (assisted) {
+      return { kind: 'decrease', fromKg: top, toKg: Math.round((top + Math.max(input.step, roundTo(Math.max(top, 10) * TECHNIQUE_DROP, input.step))) * 100) / 100, goalReps: hi, forced, field };
+    }
+    if (top > 0) {
+      const drop = Math.max(input.step, roundTo(top * TECHNIQUE_DROP, input.step));
+      return { kind: 'decrease', fromKg: top, toKg: Math.max(0, Math.round((top - drop) * 100) / 100), goalReps: hi, forced, field };
+    }
+  }
 
   if (same && allTop) {
     if (assisted) {
@@ -64,4 +84,20 @@ export function suggestProgression(input: {
     return { kind: 'increase', fromKg: kg, toKg: Math.round((kg + inc) * 100) / 100, reps: lo, field };
   }
   return { kind: 'reps', kg: same ? kg : Math.max(...loads), goalReps: hi, field };
+}
+
+/**
+ * Peso de trabajo actual: el mayor peso con el que, en tus últimas sesiones (hasta 3), hiciste una
+ * serie sin perder la técnica (limpia, al límite o sin calificar) llegando al menos a objetivo − 2 reps.
+ */
+export function workingWeight(sessions: LastSet[][], goal: number | null): number | null {
+  if (!goal) return null;
+  let best: number | null = null;
+  for (const sets of sessions.slice(-3)) {
+    for (const s of sets) {
+      if (s.technique === 'forced' || (s.repetitions ?? 0) < goal - 2 || !(s.weightKg && s.weightKg > 0)) continue;
+      if (best == null || s.weightKg > best) best = s.weightKg;
+    }
+  }
+  return best;
 }

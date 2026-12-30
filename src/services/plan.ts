@@ -105,9 +105,10 @@ async function addPlannedSets(
     for (let i = 0; i < e.sets; i++) {
       const prev = last[Math.min(i, last.length - 1)];
       // Doble progresión: si toca subir, todas las series arrancan con la carga nueva
-      const up = sug?.kind === 'increase';
+      // Doble progresión (subir) o técnica perdida (bajar): todas las series arrancan con la carga nueva
+      const up = sug?.kind === 'increase' || sug?.kind === 'decrease';
       await workoutsRepo.addSet(db, w.id, e.exerciseId, {
-        repetitions: e.exerciseType === 'time' ? null : up ? sug.reps : goal,
+        repetitions: e.exerciseType === 'time' ? null : sug?.kind === 'increase' ? sug.reps : goal,
         durationSeconds: e.exerciseType === 'time' ? goal : null,
         weightKg: up && sug.field === 'weight' ? sug.toKg : (prev?.weightKg ?? null),
         assistanceKg: up && sug.field === 'assistance' ? sug.toKg : (prev?.assistanceKg ?? null),
@@ -201,6 +202,10 @@ export function suggestionFor(exerciseId: string, target: string, last: WorkoutS
     // En libras, las mancuernas y barras fijas suben de a 5 lb
     step: lb ? 5 * LB_IN_KG : loadStep(lib?.equipment ?? [], lib?.plateLoading === 'both-sides'),
   });
+  if (lb && sug?.kind === 'decrease') {
+    const toLb = Math.min(Math.round(sug.toKg / LB_IN_KG / 2.5) * 2.5, Math.round(sug.fromKg / LB_IN_KG / 2.5) * 2.5 - 2.5);
+    return { ...sug, toKg: Math.max(0, Math.round(toLb * LB_IN_KG * 10000) / 10000) };
+  }
   if (lb && sug?.kind === 'increase') {
     // Al múltiplo de 2,5 lb más cercano, para que se vea como el número de la pesa
     const toLb = Math.max(Math.round(sug.toKg / LB_IN_KG / 2.5) * 2.5, Math.round(sug.fromKg / LB_IN_KG / 2.5) * 2.5 + 2.5);

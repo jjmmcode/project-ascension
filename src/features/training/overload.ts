@@ -15,7 +15,11 @@ export interface SetLike {
   loadMode: LoadMode;
   exerciseType: 'reps' | 'time';
   completed?: boolean;
+  /** 'forced' = técnica perdida: no cuenta para progresar, fuerza estimada ni récords. */
+  technique?: 'clean' | 'limit' | 'forced' | null;
 }
+
+export const isForced = (s: SetLike) => s.technique === 'forced';
 
 export type OverloadKind = 'up' | 'same' | 'down';
 
@@ -102,6 +106,8 @@ export function compareExercise(last: SetLike[], current: SetLike[]): ExerciseOv
   let matchedDelta = 0;
   let noLighter = true;
   for (const s of done) {
+    // Una serie forzada no cuenta como progreso (ni como bajada)
+    if (isForced(s)) continue;
     const c = compareSet(previousFor(last, s.setNumber), s);
     if (c?.kind === 'up') setsUp++;
     if (c?.kind === 'down') setsDown++;

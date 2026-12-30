@@ -14,11 +14,11 @@ import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture
 import { AppText, Button, Card, ReorderModal, EmptyState, RankBadge, Screen, TextField, XPBar } from '@/components/ui';
 import { bodyMetricsRepo } from '@/database';
 import { effectiveLoadKg, setLoadMode, usableBodyweight, validateAssistance, type LoadMode } from '@/features/training/load';
-import { workoutsRepo, type Workout, type WorkoutSet } from '@/database/repositories/workouts';
+import { workoutsRepo, type SetTechnique, type Workout, type WorkoutSet } from '@/database/repositories/workouts';
 import { findOption } from '@/features/training/exerciseOptions';
 import { getLibraryExercise } from '@/features/exercises/library';
 import { sessionSuggestions, sessionTargets } from '@/services/plan';
-import type { Suggestion } from '@/features/training/progression';
+import { workingWeight, type Suggestion } from '@/features/training/progression';
 import { adherenceVsLast, goalReps, repDrop, setStatus } from '@/features/training/adherence';
 import { compareExercise, compareSet, previousFor, OVERLOAD_XP_CAP, type SetComparison, type ExerciseOverload } from '@/features/training/overload';
 import { bestSet, isRecord, RECORD_XP_CAP, sessionWeeksAgo, trendVs, type HistorySession } from '@/features/training/records';
@@ -316,7 +316,7 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
           </AppText>
         ) : null}
         {(() => {
-          if (!set.completed || timed) return null;
+          if (!set.completed || timed || set.technique === 'forced') return null;
           const st = setStatus(set.repetitions, goal);
           if (!st) return null;
           const missing = (goal ?? 0) - (set.repetitions ?? 0);
@@ -329,7 +329,7 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
           );
         })()}
         {(() => {
-          if (!set.completed) return null;
+          if (!set.completed || set.technique === 'forced') return null;
           const c = compareSet(prev, set);
           const text = c ? overloadText(c, set, unit) : null;
           if (!c || !text) return null;
@@ -339,6 +339,7 @@ function SetRow({ set, bodyweightKg, onSaved, onDelete, onCompleted, barKg = nul
             </AppText>
           );
         })()}
+        {set.completed ? <TechniqueChips set={set} onSaved={onSaved} /> : null}
         {error ? (
           <AppText variant="caption" color={colors.danger}>
             {error}
@@ -391,6 +392,51 @@ function TrendLine({ history, current, unit }: { history: HistorySession[]; curr
           📈 La comparación con hace 4 semanas aparece cuando tengas un mes de historial en este ejercicio.
         </AppText>
       )}
+    </View>
+  );
+}
+
+const TECHNIQUES: { value: SetTechnique; label: string; color: string; hint: string }[] = [
+  { value: 'clean', label: '🟢 Limpia', color: colors.success, hint: 'Buena técnica, te quedaban 2+ reps' },
+  { value: 'limit', label: '🟡 Al límite', color: colors.warning, hint: 'Técnica bien, te quedaban 0–1 reps' },
+  { value: 'forced', label: '🔴 Forzada', color: colors.danger, hint: 'Perdiste técnica: impulso o recorrido incompleto. No cuenta para progresar' },
+];
+
+/** Calidad de la serie (opcional, un toque): las forzadas no cuentan para progresar. */
+function TechniqueChips({ set, onSaved }: { set: WorkoutSet; onSaved: () => void }) {
+  const db = useSQLiteContext();
+  const choose = async (t: SetTechnique) => {
+    await workoutsRepo.setTechnique(db, set.id, set.technique === t ? null : t);
+    onSaved();
+  };
+  const current = TECHNIQUES.find((t) => t.value === set.technique);
+  return (
+    <View style={styles.techWrap}>
+      <View style={styles.techRow}>
+        {TECHNIQUES.map((t) => {
+          const on = set.technique === t.value;
+          return (
+            <Pressable
+              key={t.value}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={`${t.label}: ${t.hint}`}
+              hitSlop={6}
+              onPress={() => void choose(t.value)}
+              style={[styles.techChip, { borderColor: on ? t.color : colors.border, backgroundColor: on ? colors.surfaceHigh : 'transparent' }]}
+            >
+              <AppText variant="caption" color={on ? t.color : colors.textMuted}>
+                {t.label}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </View>
+      {current ? (
+        <AppText variant="caption" color={colors.textFaint}>
+          {current.hint}
+        </AppText>
+      ) : null}
     </View>
   );
 }
@@ -1001,6 +1047,10 @@ export default function WorkoutSessionScreen() {
             {suggestions.get(exerciseId) ? (
               <SuggestionLine
                 data={suggestions.get(exerciseId)!}
+                working={workingWeight(
+                  (historyByExercise.get(exerciseId) ?? []).map((h) => h.sets),
+                  goalReps(suggestions.get(exerciseId)?.suggestion, target?.target),
+                )}
                 barKg={list[0]!.loadMode === 'external' ? barFor(barWeights, exerciseId) : null}
                 unit={list[0]!.loadMode === 'external' ? (units[exerciseId] ?? 'kg') : 'kg'}
               />
@@ -1112,10 +1162,13 @@ function SuggestionLine({
   data,
   barKg = null,
   unit = 'kg',
+  working = null,
 }: {
   data: { suggestion: Suggestion; last: WorkoutSet[] };
   barKg?: number | null;
   unit?: WeightUnit;
+  /** Peso de trabajo actual (kg), con técnica. */
+  working?: number | null;
 }) {
   const s = data.suggestion;
   const u = s.field === 'assistance' ? 'kg' : unit;
@@ -1123,20 +1176,41 @@ function SuggestionLine({
   const plates = (kg: number) => (barKg ? `${show(platesFromTotal(kg, barKg)!)} de discos` : '');
   const what = s.field === 'assistance' ? 'asistencia' : 'peso';
   const last = data.last.map((x) => x.repetitions ?? '–').join(', ');
+  const workingLine =
+    working != null && s.field === 'weight' ? (
+      <AppText variant="caption" color={colors.cyan}>
+        🏋 Peso de trabajo con buena técnica: {show(working)} {u}
+        {barKg ? ` total (${plates(working)})` : ''}
+      </AppText>
+    ) : null;
+  if (s.kind === 'decrease') {
+    return (
+      <View>
+        <AppText variant="caption" color={colors.warning}>
+          ↓ Técnica primero: {s.forced} serie{s.forced === 1 ? '' : 's'} forzada{s.forced === 1 ? '' : 's'} la última vez. Baja el {what} {show(s.fromKg)} → {show(s.toKg)} {u}
+          {barKg ? ` total (${plates(s.toKg)})` : ''} y busca {s.goalReps} reps controladas. Última vez: {last}.
+        </AppText>
+        {workingLine}
+      </View>
+    );
+  }
   if (s.kind === 'increase') {
     return (
       <AppText variant="caption" color={colors.success}>
         ↑ Toca subir: {what} {show(s.fromKg)} → {show(s.toKg)} {u}
-        {barKg ? ` total (${plates(s.toKg)})` : ''} y empieza en {s.reps} reps (la última vez llegaste al tope en todas: {last}).
+        {barKg ? ` total (${plates(s.toKg)})` : ''} y empieza en {s.reps} reps (la última vez llegaste al tope en todas con buena técnica: {last}).
       </AppText>
     );
   }
   return (
-    <AppText variant="caption" color={colors.textMuted}>
-      {s.field === 'assistance' ? 'Misma' : 'Mismo'} {what}
-      {s.kg != null ? (barKg ? ` (${show(s.kg)} ${u} total, ${plates(s.kg)})` : ` (${show(s.kg)} ${u})`) : ''}: busca {s.goalReps} reps en todas
-      las series. Última vez: {last}.
-    </AppText>
+    <View>
+      <AppText variant="caption" color={colors.textMuted}>
+        {s.field === 'assistance' ? 'Misma' : 'Mismo'} {what}
+        {s.kg != null ? (barKg ? ` (${show(s.kg)} ${u} total, ${plates(s.kg)})` : ` (${show(s.kg)} ${u})`) : ''}: busca {s.goalReps} reps en todas
+        las series. Última vez: {last}.
+      </AppText>
+      {workingLine}
+    </View>
   );
 }
 
@@ -1213,6 +1287,9 @@ const styles = StyleSheet.create({
   input: { color: colors.text, fontSize: 22, fontWeight: '700', paddingVertical: 0, paddingHorizontal: 0 },
   fieldLabel: { fontSize: 11, lineHeight: 14, textTransform: 'uppercase', letterSpacing: 0.5, color: colors.textFaint },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  techWrap: { gap: 2, paddingTop: spacing.xs },
+  techRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  techChip: { borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: spacing.sm, paddingVertical: 4 },
   barChip: {
     alignSelf: 'flex-start',
     flexDirection: 'row',

@@ -100,3 +100,60 @@ describe('fuerza estimada al cambiar el peso', () => {
     expect(pts.map((p) => Math.round(p.e1rmKg!))).toEqual([67, 72]);
   });
 });
+
+describe('calidad de la serie (técnica)', () => {
+  const forced = (n: number, reps: number, kg = 40.5): SetLike => ({ ...set(n, reps, kg), technique: 'forced' });
+
+  it('una serie forzada no cuenta como sobrecarga ni para el objetivo', () => {
+    const r = compareExercise(series([8, 8, 8], 40.5), [forced(1, 10), forced(2, 10), set(3, 8, 40.5)])!;
+    expect(r.improved).toBe(false);
+    expect(adherence([forced(1, 10), set(2, 8, 40.5)], 10, 2)!.reps).toBe(8);
+  });
+
+  it('las forzadas no son récord ni cuentan en la fuerza estimada', () => {
+    expect(bestE1rm([forced(1, 10, 40.5), set(2, 10, 30)])).toBeCloseTo(40, 5);
+  });
+
+  it('con la mitad o más de series forzadas sugiere bajar ~10 %', () => {
+    const { suggestProgression } = require('@/features/training/progression');
+    const s = suggestProgression({
+      target: '10–12',
+      loadMode: 'external',
+      step: 2.5,
+      lastSets: [
+        { repetitions: 10, weightKg: 40.5, assistanceKg: null, technique: 'forced' },
+        { repetitions: 9, weightKg: 40.5, assistanceKg: null, technique: 'forced' },
+        { repetitions: 8, weightKg: 40.5, assistanceKg: null, technique: 'limit' },
+      ],
+    });
+    expect(s).toMatchObject({ kind: 'decrease', fromKg: 40.5, toKg: 35.5, forced: 2, goalReps: 12 });
+  });
+
+  it('una forzada impide subir de peso aunque llegues al tope', () => {
+    const { suggestProgression } = require('@/features/training/progression');
+    const s = suggestProgression({
+      target: '10–12',
+      loadMode: 'external',
+      step: 2.5,
+      lastSets: [
+        { repetitions: 12, weightKg: 30, assistanceKg: null, technique: 'clean' },
+        { repetitions: 12, weightKg: 30, assistanceKg: null, technique: 'clean' },
+        { repetitions: 12, weightKg: 30, assistanceKg: null, technique: 'forced' },
+      ],
+    });
+    expect(s.kind).toBe('reps');
+  });
+
+  it('peso de trabajo: el mayor peso sin técnica perdida con al menos objetivo − 2 reps', () => {
+    const { workingWeight } = require('@/features/training/progression');
+    expect(
+      workingWeight(
+        [
+          [{ repetitions: 10, weightKg: 40.5, assistanceKg: null, technique: 'forced' }, { repetitions: 11, weightKg: 35, assistanceKg: null, technique: 'clean' }],
+          [{ repetitions: 7, weightKg: 37.5, assistanceKg: null, technique: 'limit' }],
+        ],
+        10,
+      ),
+    ).toBe(35);
+  });
+});

@@ -7,7 +7,7 @@
  * - Tendencia: la última sesión de hace ≥ 4 semanas frente a la de hoy; y resúmenes por semana y mes.
  */
 import { isoWeekStart, localDateKey } from '@/lib/time';
-import { e1rm, type SetLike } from '@/features/training/overload';
+import { e1rm, isForced, type SetLike } from '@/features/training/overload';
 
 export interface HistorySession {
   workoutId: string;
@@ -26,20 +26,20 @@ export function compareSets(a: SetLike, b: SetLike): number {
 }
 
 export function bestSet(sets: SetLike[]): SetLike | null {
-  const done = sets.filter((s) => s.completed !== false && effort(s) > 0);
+  const done = sets.filter((s) => s.completed !== false && effort(s) > 0 && !isForced(s));
   return done.reduce<SetLike | null>((best, s) => (!best || compareSets(s, best) > 0 ? s : best), null);
 }
 
 /** ¿La serie supera la mejor de siempre? Sin historial no hay récord (la primera vez no cuenta). */
 export function isRecord(previousBest: SetLike | null, set: SetLike): boolean {
-  return !!previousBest && set.completed !== false && effort(set) > 0 && compareSets(set, previousBest) > 0;
+  return !!previousBest && set.completed !== false && !isForced(set) && effort(set) > 0 && compareSets(set, previousBest) > 0;
 }
 
 /** Mayor fuerza estimada (Epley) entre las series con peso externo; null si no aplica. */
 export function bestE1rm(sets: SetLike[]): number | null {
   let best: number | null = null;
   for (const s of sets) {
-    if (s.completed === false || s.loadMode !== 'external' || s.exerciseType !== 'reps') continue;
+    if (s.completed === false || isForced(s) || s.loadMode !== 'external' || s.exerciseType !== 'reps') continue;
     if (!(s.weightKg && s.weightKg > 0 && s.repetitions && s.repetitions > 0)) continue;
     const v = e1rm(s.weightKg, s.repetitions);
     if (best == null || v > best) best = v;

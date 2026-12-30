@@ -32,11 +32,12 @@ interface RepSet {
   repetitions: number | null;
   exerciseType: 'reps' | 'time';
   completed?: boolean;
+  technique?: 'clean' | 'limit' | 'forced' | null;
 }
 
 /** Reps objetivo por serie: lo que pide la sugerencia de hoy o, si no hay, el tope del rango de la rutina. */
 export function goalReps(suggestion: Suggestion | null | undefined, target: string | null | undefined): number | null {
-  if (suggestion) return suggestion.kind === 'reps' ? suggestion.goalReps : suggestion.reps;
+  if (suggestion) return suggestion.kind === 'increase' ? suggestion.reps : suggestion.goalReps;
   const range = target ? repRange(target) : null;
   return range ? range[1] : null;
 }
@@ -62,7 +63,8 @@ export function adherence(sets: RepSet[], goal: number | null, plannedSets: numb
   const done = sets.filter((s) => s.completed !== false && s.exerciseType === 'reps');
   if (!goal || !done.length) return null;
   const n = Math.max(plannedSets, 1);
-  const reps = done.slice(0, n).reduce((a, s) => a + (s.repetitions ?? 0), 0);
+  // Las reps de una serie forzada no cuentan para el objetivo
+  const reps = done.slice(0, n).reduce((a, s) => a + (s.technique === 'forced' ? 0 : (s.repetitions ?? 0)), 0);
   const goalTotal = n * goal;
   return { reps, goalTotal, pct: Math.round((reps / goalTotal) * 100) };
 }

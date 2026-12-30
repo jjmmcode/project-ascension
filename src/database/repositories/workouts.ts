@@ -62,8 +62,12 @@ export interface WorkoutSet {
   /** Ejercicio previsto por la rutina si esta serie se cambió a otro. */
   plannedExerciseId: string | null;
   rpe: number | null;
+  /** Calidad de la serie (limpia / al límite / forzada); null si no se calificó. */
+  technique: SetTechnique | null;
   completed: boolean;
 }
+
+export type SetTechnique = 'clean' | 'limit' | 'forced';
 
 interface WorkoutRow {
   id: string;
@@ -92,6 +96,7 @@ interface SetRow {
   duration_seconds: number | null;
   planned_exercise_id: string | null;
   rpe: number | null;
+  technique?: SetTechnique | null;
   completed: number;
 }
 
@@ -122,6 +127,7 @@ const mapS = (r: SetRow): WorkoutSet => ({
   durationSeconds: r.duration_seconds,
   plannedExerciseId: r.planned_exercise_id ?? null,
   rpe: r.rpe,
+  technique: r.technique ?? null,
   completed: r.completed === 1,
 });
 
@@ -229,6 +235,11 @@ export const workoutsRepo = {
     );
   },
 
+  /** Califica la calidad de la serie (o la quita con null). */
+  async setTechnique(db: Db, setId: string, technique: SetTechnique | null): Promise<void> {
+    await db.runAsync('UPDATE workout_sets SET technique = ? WHERE id = ?', [technique, setId]);
+  },
+
   async deleteSet(db: Db, setId: string): Promise<void> {
     await db.runAsync('DELETE FROM workout_sets WHERE id = ?', [setId]);
   },
@@ -236,13 +247,13 @@ export const workoutsRepo = {
   /** Vuelve a insertar una serie borrada (botón «Deshacer»), con el mismo id y número. */
   async restoreSet(db: Db, set: WorkoutSet): Promise<void> {
     await db.runAsync(
-      `INSERT OR IGNORE INTO workout_sets (id, workout_id, exercise_id, set_number, repetitions, weight_kg, assistance_kg, bodyweight_kg, duration_seconds, rpe, completed, planned_exercise_id)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      `INSERT OR IGNORE INTO workout_sets (id, workout_id, exercise_id, set_number, repetitions, weight_kg, assistance_kg, bodyweight_kg, duration_seconds, rpe, completed, planned_exercise_id, technique)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
        WHERE EXISTS (SELECT 1 FROM workouts w WHERE w.id = ? AND w.status = 'in_progress')
          AND NOT EXISTS (SELECT 1 FROM workout_sets x WHERE x.workout_id = ? AND x.exercise_id = ? AND x.set_number = ?)`,
       [
         set.id, set.workoutId, set.exerciseId, set.setNumber, set.repetitions, set.weightKg, set.assistanceKg,
-        set.bodyweightKg, set.durationSeconds, set.rpe, set.completed ? 1 : 0, set.plannedExerciseId, set.workoutId, set.workoutId, set.exerciseId, set.setNumber,
+        set.bodyweightKg, set.durationSeconds, set.rpe, set.completed ? 1 : 0, set.plannedExerciseId, set.technique ?? null, set.workoutId, set.workoutId, set.exerciseId, set.setNumber,
       ],
     );
   },
