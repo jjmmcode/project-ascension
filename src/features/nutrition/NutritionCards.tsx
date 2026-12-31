@@ -10,7 +10,7 @@ import { colors, radius, spacing } from '@/theme';
 import { addDays } from './aggregate';
 import { KCAL_TOLERANCE, PROTEIN_HIT } from '@/features/attributes/engine';
 import type { NutritionTargets } from './schema';
-import { logInBody, saveManualDay, setTargets, type NutritionDay, type NutritionView } from '@/services/nutrition';
+import { logInBody, saveManualDay, setTargets, toggleConfirmedDay, type NutritionDay, type NutritionView } from '@/services/nutrition';
 
 const C = colors.module.nutrition;
 const n0 = (x: number) => formatNumber(Math.round(x), 0);
@@ -78,9 +78,34 @@ export function TodayCard({ view }: { view: NutritionView }) {
   );
 }
 
-export function WeekCard({ view }: { view: NutritionView }) {
+export function WeekCard({ view, onChanged }: { view: NutritionView; onChanged?: () => void }) {
+  const db = useSQLiteContext();
+  const profile = useProfileStore((s) => s.profile);
   const t = view.targets;
-  const logged = view.week.filter((d) => d.localDate !== view.today);
+  const isPartial = (d: NutritionDay) => view.partialDays.includes(d.localDate);
+  const logged = view.week.filter((d) => d.localDate !== view.today && !isPartial(d));
+  const hasPartial = view.week.some(isPartial);
+  const toggle = async (d: NutritionDay) => {
+    if (!profile) return;
+    const confirmed = view.confirmedDays.includes(d.localDate);
+    if (!isPartial(d) && !confirmed) return;
+    Alert.alert(
+      confirmed ? 'Volver a marcar como incompleto' : '¿Este día está completo?',
+      confirmed
+        ? 'El día dejará de contar para el mantenimiento real.'
+        : `Tiene solo ${n0(d.kcal)} kcal. Si de verdad comiste eso, confírmalo y contará para el mantenimiento. Si olvidaste anotar comidas, déjalo así: se ignora.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: confirmed ? 'Marcar incompleto' : 'Sí, está completo',
+          onPress: async () => {
+            await toggleConfirmedDay(db, profile.id, d.localDate);
+            onChanged?.();
+          },
+        },
+      ],
+    );
+  };
   const avg = (f: (d: NutritionDay) => number) => (logged.length ? logged.reduce((a, d) => a + f(d), 0) / logged.length : null);
   const kcal = avg((d) => d.kcal);
   const prot = avg((d) => d.proteinG);
@@ -98,21 +123,30 @@ export function WeekCard({ view }: { view: NutritionView }) {
             <AppText variant="caption" style={styles.col}>Grasa</AppText>
           </View>
           {view.week.map((d) => (
-            <View key={d.localDate} style={styles.tableRow}>
-              <AppText variant="body" style={styles.colDay}>{dayLabel(d.localDate, view.today)}</AppText>
-              <AppText variant="body" style={styles.col} color={kcalOk(d, t) ? colors.success : colors.text}>{n0(d.kcal)}</AppText>
+            <Pressable key={d.localDate} style={styles.tableRow} onPress={() => toggle(d)} accessibilityRole="button">
+              <AppText variant="body" style={styles.colDay} color={isPartial(d) ? colors.textFaint : colors.text}>
+                {dayLabel(d.localDate, view.today)}
+                {isPartial(d) ? ' ⚠' : view.confirmedDays.includes(d.localDate) ? ' ✓' : ''}
+              </AppText>
+              <AppText variant="body" style={styles.col} color={isPartial(d) ? colors.textFaint : kcalOk(d, t) ? colors.success : colors.text}>{n0(d.kcal)}</AppText>
               <AppText variant="body" style={styles.col} color={proteinOk(d, t) ? colors.success : colors.text}>{n0(d.proteinG)}</AppText>
               <AppText variant="body" style={styles.col} color={d.fatG > t.fatG * 1.15 ? colors.warning : colors.text}>{n0(d.fatG)}</AppText>
-            </View>
+            </Pressable>
           ))}
           {kcal != null ? (
             <AppText variant="caption">
-              Media (días cerrados): {n0(kcal)} kcal · {n0(prot!)} g proteína · {n0(fat!)} g grasa
+              Media (días cerrados y completos): {n0(kcal)} kcal · {n0(prot!)} g proteína · {n0(fat!)} g grasa
             </AppText>
           ) : null}
           <AppText variant="caption" color={colors.textFaint}>
             Verde: kcal a ±10 % de la meta o proteína al 90 % o más. Naranja: grasa más de 15 % sobre la meta.
           </AppText>
+          {hasPartial ? (
+            <AppText variant="caption" color={colors.warning}>
+              ⚠ Parece registrado a medias (menos del 60 % de la meta): no cuenta para la media ni para el mantenimiento. Tócalo si de verdad
+              comiste eso.
+            </AppText>
+          ) : null}
         </>
       )}
     </Card>
@@ -156,6 +190,20 @@ export function MaintenanceCard({ view, onChanged }: { view: NutritionView; onCh
             Pésate a diario en ayunas, después del baño. La primera estimación aparece en ~2 semanas y se vuelve fiable a las 4.
           </AppText>
         </>
+      ) : m.implausible ? (
+        <>
+          <AppText variant="heading" color={colors.warning}>Datos inconsistentes</AppText>
+          <AppText variant="body">
+            El cálculo da {n0(m.tdee)} kcal, menos de lo que gasta tu cuerpo en reposo con algo de movimiento
+            {view.bmr != null ? ` (~${n0(view.bmr * 1.2)} kcal)` : ' (mínimo 1.500 kcal)'}. Eso no es posible: suele pasar por días registrados
+            a medias o por pocos pesajes con retención de agua.
+          </AppText>
+          <AppText variant="caption">
+            Comes {n0(m.avgIntake)} kcal de media en {m.loggedDays} días completos
+            {m.partialDays ? ` (${m.partialDays} descartados por incompletos)` : ''} y {m.weighDays} pesajes. Sigue registrando todo y pésate
+            al menos 3 veces por semana; no cambies tu meta por este número.
+          </AppText>
+        </>
       ) : (
         <>
           <View style={styles.rowBetween}>
@@ -167,8 +215,19 @@ export function MaintenanceCard({ view, onChanged }: { view: NutritionView; onCh
           <AppText variant="caption">
             Comes {n0(m.avgIntake)} kcal de media y tu peso cambia {m.weeklyChangeKg > 0 ? '+' : ''}
             {formatNumber(m.weeklyChangeKg, 2)} kg/semana ({m.weeklyChangePct > 0 ? '+' : ''}
-            {formatNumber(m.weeklyChangePct, 1)} %). {m.loggedDays} días con comida y {m.weighDays} pesajes.
+            {formatNumber(m.weeklyChangePct, 1)} %). {m.loggedDays} días completos
+            {m.partialDays ? ` (${m.partialDays} descartados por incompletos)` : ''} y {m.weighDays} pesajes.
           </AppText>
+          {view.bmr == null ? (
+            <AppText variant="caption" color={colors.textFaint}>
+              Pon tu año de nacimiento y altura en Ajustes para que la app compare con tu metabolismo basal.
+            </AppText>
+          ) : null}
+          {m.confidence !== 'alta' ? (
+            <AppText variant="caption" color={colors.textFaint}>
+              Para más confianza: 3 o más pesajes por semana y registrar todas las comidas.
+            </AppText>
+          ) : null}
           <ChoiceChips label="Ritmo de pérdida (% del peso por semana)" options={RATES} value={t.lossRatePct as 0.25 | 0.5 | 0.75 | 1} onChange={setRate} color={colors.violet} />
           {view.suggestion ? (
             <View style={styles.suggest}>
@@ -176,6 +235,7 @@ export function MaintenanceCard({ view, onChanged }: { view: NutritionView; onCh
               <AppText variant="caption">
                 Déficit de {n0(view.suggestion.deficit)} kcal/día ≈ {formatNumber(view.suggestion.weeklyKg, 2)} kg/semana. Tu meta actual:{' '}
                 {n0(t.kcal)} kcal.
+                {view.suggestion.floored ? ' Limitada al mínimo seguro (1.500 kcal o tu metabolismo basal).' : ''}
               </AppText>
               {Math.abs(view.suggestion.kcal - t.kcal) >= 50 ? (
                 <Button label="Usar como mi meta" icon="checkmark" variant="secondary" onPress={apply} />

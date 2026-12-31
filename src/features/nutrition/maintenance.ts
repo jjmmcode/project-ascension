@@ -21,7 +21,41 @@ export interface IntakeDay {
   localDate: string;
   kcal: number;
   logged: boolean;
+  /** Día que parece registrado a medias (y no confirmado): no entra en el cálculo. */
+  partial?: boolean;
 }
+
+/**
+ * Un día con menos del 60 % de la meta casi siempre es un registro a medias (se olvidó una
+ * comida). MacroFactor señala estos días y deja que el usuario los excluya, porque un solo día
+ * a medias baja el gasto estimado durante semanas. La referencia nunca baja de 1.500 kcal para
+ * que una meta mal puesta no esconda los días incompletos.
+ */
+export const PARTIAL_FRACTION = 0.6;
+export function isPartialDay(kcal: number, targetKcal: number): boolean {
+  return kcal < Math.max(targetKcal, SAFE_MIN_KCAL) * PARTIAL_FRACTION;
+}
+
+/** Mínimo de kcal sin supervisión profesional para hombres (Harvard Health; Hackensack Meridian). */
+export const SAFE_MIN_KCAL = 1500;
+/** Factor mínimo de actividad (sedentario) sobre el metabolismo basal. */
+export const MIN_ACTIVITY_FACTOR = 1.2;
+
+/**
+ * Metabolismo basal de Mifflin-St Jeor (1990), fórmula para hombre:
+ * 10·kg + 6,25·cm − 5·edad + 5. Devuelve null si falta la altura o la edad.
+ */
+export function bmrMifflinMale(kg: number | null, cm: number | null, age: number | null): number | null {
+  if (kg == null || cm == null || age == null) return null;
+  return 10 * kg + 6.25 * cm - 5 * age + 5;
+}
+
+/** Gasto mínimo creíble: basal × 1,2 si se conoce; si no, 1.500 kcal. */
+export function plausibleFloor(bmr: number | null): number {
+  return bmr != null ? Math.max(SAFE_MIN_KCAL, bmr * MIN_ACTIVITY_FACTOR) : SAFE_MIN_KCAL;
+}
+/** Pesajes por semana que pide MacroFactor para una tendencia fiable. */
+export const MIN_WEIGHS_PER_WEEK = 3;
 export interface WeighIn {
   localDate: string;
   kg: number;
@@ -36,9 +70,13 @@ export interface MaintenanceEstimate {
   weeklyChangeKg: number;
   weeklyChangePct: number;
   loggedDays: number;
+  /** Días con registro que se descartaron por parecer incompletos. */
+  partialDays: number;
   weighDays: number;
   spanDays: number;
   confidence: Confidence;
+  /** El resultado queda por debajo de lo físicamente creíble: no se muestra ni se usa. */
+  implausible: boolean;
 }
 
 export interface MaintenanceProgress {
@@ -86,11 +124,13 @@ export function estimateMaintenance(
   days: IntakeDay[],
   weights: WeighIn[],
   today: string,
+  bmr: number | null = null,
 ): { estimate: MaintenanceEstimate | null; progress: MaintenanceProgress } {
   const end = addDays(today, -1);
   const start = addDays(end, -(WINDOW_DAYS - 1));
   const inWin = (k: string) => k >= start && k <= end;
-  const logged = days.filter((d) => d.logged && inWin(d.localDate));
+  const withFood = days.filter((d) => d.logged && inWin(d.localDate));
+  const logged = withFood.filter((d) => !d.partial);
   const weighs = dailyWeights(weights.filter((w) => inWin(w.localDate)));
   const span = weighs.length >= 2 ? dayIndex(weighs[weighs.length - 1]!.localDate) - dayIndex(weighs[0]!.localDate) + 1 : weighs.length;
   const progress: MaintenanceProgress = {
@@ -108,8 +148,14 @@ export function estimateMaintenance(
   const slope = slopePerDay(weighs);
   const tdee = avgIntake - slope * KCAL_PER_KG;
   const meanKg = weighs.reduce((a, w) => a + w.kg, 0) / weighs.length;
+  const weighsPerWeek = weighs.length / (span / 7);
+  const enoughWeighs = weighsPerWeek >= MIN_WEIGHS_PER_WEEK;
   const confidence: Confidence =
-    span >= 26 && logged.length >= 21 && weighs.length >= 12 ? 'alta' : span >= 18 && logged.length >= 14 ? 'media' : 'baja';
+    enoughWeighs && span >= 26 && logged.length >= 21 && weighs.length >= 12
+      ? 'alta'
+      : enoughWeighs && span >= 18 && logged.length >= 14
+        ? 'media'
+        : 'baja';
   return {
     estimate: {
       tdee: round10(tdee),
@@ -117,9 +163,11 @@ export function estimateMaintenance(
       weeklyChangeKg: Math.round(slope * 7 * 100) / 100,
       weeklyChangePct: Math.round(((slope * 7) / meanKg) * 1000) / 10,
       loggedDays: logged.length,
+      partialDays: withFood.length - logged.length,
       weighDays: weighs.length,
       spanDays: span,
       confidence,
+      implausible: tdee < plausibleFloor(bmr),
     },
     progress,
   };
@@ -132,9 +180,23 @@ export const MAX_DEFICIT_FRACTION = 0.25;
  * Meta de kcal para perder `ratePct` % del peso por semana con el mantenimiento real.
  * Helms et al. (2014): 0,5–1 % por semana para conservar masa muscular en definición.
  */
-export function suggestedTarget(tdee: number, weightKg: number, ratePct: number): { kcal: number; deficit: number; weeklyKg: number } {
+export function suggestedTarget(
+  tdee: number,
+  weightKg: number,
+  ratePct: number,
+  bmr: number | null = null,
+): { kcal: number; deficit: number; weeklyKg: number; floored: boolean } {
   const weeklyKg = (weightKg * ratePct) / 100;
   const raw = (weeklyKg * KCAL_PER_KG) / 7;
-  const deficit = Math.min(raw, tdee * MAX_DEFICIT_FRACTION);
-  return { kcal: round10(tdee - deficit), deficit: round10(deficit), weeklyKg: Math.round(((deficit * 7) / KCAL_PER_KG) * 100) / 100 };
+  const wanted = Math.min(raw, tdee * MAX_DEFICIT_FRACTION);
+  // Nunca por debajo de 1.500 kcal ni del metabolismo basal.
+  const floor = Math.max(SAFE_MIN_KCAL, bmr ?? 0);
+  const kcal = Math.max(tdee - wanted, floor);
+  const deficit = Math.max(0, tdee - kcal);
+  return {
+    kcal: round10(kcal),
+    deficit: round10(deficit),
+    weeklyKg: Math.round(((deficit * 7) / KCAL_PER_KG) * 100) / 100,
+    floored: kcal > tdee - wanted,
+  };
 }

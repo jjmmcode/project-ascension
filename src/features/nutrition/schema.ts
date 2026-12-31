@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 /** Metas diarias que fijas tú (por defecto, las acordadas en Fitia). */
 export const nutritionTargetsSchema = z.object({
-  kcal: z.number().int().min(1000, 'Mínimo 1.000 kcal').max(6000, 'Máximo 6.000 kcal'),
+  kcal: z.number().int().min(1500, 'Mínimo 1.500 kcal sin supervisión profesional').max(6000, 'Máximo 6.000 kcal'),
   proteinG: z.number().int().min(40).max(400),
   carbsG: z.number().int().min(0).max(800),
   fatG: z.number().int().min(20).max(300),
@@ -30,3 +30,7 @@ export const manualDaySchema = z.object({
   fatG: z.number().min(0).max(1000),
 });
 export type ManualDay = z.infer<typeof manualDaySchema>;
+
+/** Días que el usuario confirmó como completos aunque tengan pocas kcal (p. ej. un ayuno real). */
+export const confirmedDaysSchema = z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/));
+export const CONFIRMED_DAYS_KEY = 'nutrition.confirmedDays';

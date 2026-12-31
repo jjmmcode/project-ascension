@@ -7,6 +7,15 @@ Todo sale del historial real de Git y de GitHub Actions. Formato basado en [Keep
 - Hasta la v0.8.0 cada build reemplazaba el APK de `apk-main`, así que esos APK ya no se conservan. Desde la v1.0.0, cada etiqueta `v*` publica su propio APK permanente.
 - Builds cancelados: se reemplazaron por un push posterior (concurrencia `cancel-in-progress`) o se atascaron en la cola de GitHub.
 
+## [1.0.1] — 2026-12-30 · Mantenimiento real seguro
+
+Corrige una sugerencia peligrosa: con días registrados a medias y pocos pesajes en Navidad, el mantenimiento salió en 1.510 kcal y la meta sugerida en 1.130 kcal.
+
+- Los días con menos del 60 % de la meta se marcan ⚠ y no cuentan, salvo que se confirmen.
+- Si el mantenimiento queda por debajo del basal × 1,2 (Mifflin-St Jeor) o de 1.500 kcal, se muestra «Datos inconsistentes» sin sugerencia.
+- La meta sugerida nunca baja de 1.500 kcal ni del basal; la confianza media o alta exige ≥3 pesajes por semana.
+- Migración v14: una meta guardada por debajo de 1.500 kcal vuelve a 2.330 kcal.
+
 ## [1.0.0] — 2026-12-30 · Primera versión estable
 
 Primera versión que se considera estable para uso diario en Android: entrenamiento, cardio, nutrición y progresión RPG completos y probados (214 pruebas automáticas).

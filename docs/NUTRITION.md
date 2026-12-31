@@ -33,10 +33,19 @@ Método de balance energético (*intake-balance*): gasto ≈ ingesta media − c
 - Ingesta: media de los días registrados. Cambio de peso: pendiente por mínimos cuadrados de las medias
   diarias (filtra el ruido de agua y sal).
 - Mínimo para estimar: 10 días con comida, 6 días con pesaje y 10 días entre el primer y el último pesaje.
+- **Días a medias fuera:** un día con menos del 60 % de la meta (referencia mínima 1.500 kcal) se marca ⚠
+  y no cuenta para la media ni para el mantenimiento, salvo que lo confirmes tocándolo en «Últimos 7 días».
+  MacroFactor documenta que registrar a medias es el punto débil de estos algoritmos y deja excluir esos días.
 - Confianza: baja → media (≥18 días, ≥14 registrados) → alta (≥26 días, ≥21 registrados, ≥12 pesajes).
+  Media y alta exigen además ≥3 pesajes por semana (recomendación de MacroFactor).
   Hall y Chow (2011) muestran que hacen falta pesajes durante >28 días para un margen <300 kcal/día.
+- **Control de cordura:** si el resultado queda por debajo del metabolismo basal × 1,2 (Mifflin-St Jeor, 1990,
+  con la altura y el año de nacimiento del perfil) o de 1.500 kcal, la app muestra «Datos inconsistentes»
+  y no sugiere ninguna meta.
 - Meta sugerida: déficit para perder 0,25–1 % del peso por semana (por defecto 0,5 %; Helms et al., 2014),
-  con tope del 25 % del mantenimiento. «Usar como mi meta» la guarda; después se pone igual en Fitia.
+  con tope del 25 % del mantenimiento y **nunca por debajo de 1.500 kcal ni del basal** (mínimo sin
+  supervisión profesional para hombres). «Usar como mi meta» la guarda; después se pone igual en Fitia.
+- Migración v14: una meta guardada por debajo de 1.500 kcal vuelve a 2.330 kcal.
 
 ## InBody mensual
 

@@ -5,7 +5,19 @@ import { createTestDb } from './helpers/nodeDb';
 import { migrate, profilesRepo } from '@/database';
 import { bodyMetricsRepo } from '@/database/repositories/bodyMetrics';
 import { aggregateDays, type HcNutrition, type HcWeight } from '@/features/nutrition/aggregate';
-import { estimateMaintenance, slopePerDay, suggestedTarget, type IntakeDay, type WeighIn } from '@/features/nutrition/maintenance';
+import {
+  bmrMifflinMale,
+  estimateMaintenance,
+  isPartialDay,
+  slopePerDay,
+  suggestedTarget,
+  type IntakeDay,
+  type WeighIn,
+} from '@/features/nutrition/maintenance';
+import { settingsRepo } from '@/database/repositories/settings';
+import { m014SafeKcalTarget } from '@/database/migrations/014_safe_kcal_target';
+import { NUTRITION_TARGETS_KEY } from '@/features/nutrition/schema';
+import { z } from 'zod';
 import { compareInBody } from '@/features/nutrition/inbody';
 import { computeAttributes, vitalityEvents, type AttributeInput } from '@/features/attributes/engine';
 import { totalXpForLevel } from '@/features/progression/leveling';
@@ -149,6 +161,58 @@ describe('mantenimiento real', () => {
   it('sugerencia: 0,5 %/semana a 86,7 kg ≈ 480 kcal de déficit; nunca más del 25 %', () => {
     expect(suggestedTarget(2800, 86.7, 0.5)).toMatchObject({ kcal: 2320, deficit: 480 });
     expect(suggestedTarget(2000, 86.7, 1).deficit).toBe(500);
+  });
+
+  it('caso 30 dic: días a medias (626 kcal) se descartan y no hunden el mantenimiento', () => {
+    expect(isPartialDay(626, 2330)).toBe(true);
+    expect(isPartialDay(2092, 2330)).toBe(false);
+    // Con una meta mal puesta (1.250) la referencia sigue siendo 1.500: 626 sigue siendo incompleto.
+    expect(isPartialDay(626, 1250)).toBe(true);
+    const full = days(20, 2300);
+    const partial = Array.from({ length: 8 }, (_, i) => ({ localDate: addDays(today, -21 - i), kcal: 600, logged: true, partial: true }));
+    const r = estimateMaintenance([...full, ...partial], weights(28, 86.7, 0), today);
+    expect(r.estimate!.avgIntake).toBe(2300);
+    expect(r.estimate!.partialDays).toBe(8);
+  });
+
+  it('un mantenimiento por debajo del basal × 1,2 se marca como imposible', () => {
+    const bmr = bmrMifflinMale(86.2, 177, 25)!;
+    expect(Math.round(bmr)).toBe(1848);
+    // Come 2.097 y "sube" 0,54 kg/semana → 1.510 kcal: imposible para 86 kg entrenando.
+    const r = estimateMaintenance(days(22, 2097), weights(28, 86, 0.54 / 7), today, bmr);
+    expect(r.estimate!.tdee).toBeLessThan(1600);
+    expect(r.estimate!.implausible).toBe(true);
+    const ok = estimateMaintenance(days(28, 2680), weights(28, 86.7, 0), today, bmr);
+    expect(ok.estimate!.implausible).toBe(false);
+  });
+
+  it('con menos de 3 pesajes por semana la confianza es baja', () => {
+    const sparse = weights(28, 86.7, 0).filter((_, i) => i % 4 === 0);
+    const r = estimateMaintenance(days(28, 2400), sparse, today);
+    expect(r.estimate!.confidence).toBe('baja');
+  });
+
+  it('la meta sugerida nunca baja de 1.500 kcal ni del basal', () => {
+    expect(suggestedTarget(1510, 86.2, 0.75)).toMatchObject({ kcal: 1500, floored: true });
+    expect(suggestedTarget(2300, 86.2, 1, 1848)).toMatchObject({ kcal: 1850, floored: true });
+    expect(suggestedTarget(2800, 86.7, 0.5, 1848).floored).toBe(false);
+  });
+});
+
+describe('migración v14: meta de kcal insegura', () => {
+  it('una meta guardada de 1.250 vuelve a 2.330; una normal no se toca', async () => {
+    const db = await createTestDb();
+    await migrate(db);
+    const a = await profilesRepo.create(db, { displayName: 'Joel', heightCm: 177, heightStatus: 'confirmed', timezone: 'America/Santiago' });
+    const loose = z.object({ kcal: z.number() }).passthrough();
+    await db.runAsync(
+      `INSERT INTO settings (id, profile_id, key, value, updated_at) VALUES ('s1', ?, ?, ?, 'x')`,
+      [a.id, NUTRITION_TARGETS_KEY, JSON.stringify({ kcal: 1250, proteinG: 200, carbsG: 236, fatG: 65, lossRatePct: 0.75 })],
+    );
+    for (const sql of m014SafeKcalTarget.statements) await db.execAsync(sql);
+    expect((await settingsRepo.get(db, a.id, NUTRITION_TARGETS_KEY, loose))!.kcal).toBe(2330);
+    expect((await settingsRepo.get(db, a.id, NUTRITION_TARGETS_KEY, loose))!.lossRatePct).toBe(0.75);
+    db.close();
   });
 });
 

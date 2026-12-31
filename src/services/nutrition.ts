@@ -8,8 +8,11 @@ import { bodyMetricsRepo, type BodyMetric } from '@/database/repositories/bodyMe
 import { settingsRepo } from '@/database/repositories/settings';
 import { localDateKey, nowIso } from '@/lib/time';
 import { addDays, aggregateDays, dateRange, type HcNutrition, type HcWater, type HcWeight } from '@/features/nutrition/aggregate';
+import { profilesRepo } from '@/database/repositories/profiles';
 import {
+  bmrMifflinMale,
   estimateMaintenance,
+  isPartialDay,
   suggestedTarget,
   type MaintenanceEstimate,
   type MaintenanceProgress,
@@ -17,6 +20,8 @@ import {
 } from '@/features/nutrition/maintenance';
 import { compareInBody, type InBodyComparison } from '@/features/nutrition/inbody';
 import {
+  CONFIRMED_DAYS_KEY,
+  confirmedDaysSchema,
   DEFAULT_TARGETS,
   HEALTH_CONNECT_KEY,
   healthConnectStateSchema,
@@ -226,14 +231,30 @@ export async function weighIns(db: Db, profileId: string): Promise<WeighIn[]> {
     .map((m) => ({ localDate: localDateKey(new Date(m.measuredAt)), kg: m.weightKg! }));
 }
 
+/** Días confirmados como completos aunque tengan pocas kcal. */
+export async function getConfirmedDays(db: Db, profileId: string): Promise<string[]> {
+  return (await settingsRepo.get(db, profileId, CONFIRMED_DAYS_KEY, confirmedDaysSchema)) ?? [];
+}
+/** Marca o desmarca un día con pocas kcal como completo (cuenta para el mantenimiento). */
+export async function toggleConfirmedDay(db: Db, profileId: string, localDate: string): Promise<void> {
+  const cur = await getConfirmedDays(db, profileId);
+  const next = cur.includes(localDate) ? cur.filter((d) => d !== localDate) : [...cur, localDate].sort().slice(-120);
+  await settingsRepo.set(db, profileId, CONFIRMED_DAYS_KEY, confirmedDaysSchema, next);
+}
+
 export interface NutritionView {
   today: string;
+  /** Días con registro que parecen incompletos y no están confirmados. */
+  partialDays: string[];
+  confirmedDays: string[];
+  /** Metabolismo basal (Mifflin-St Jeor) si hay altura y año de nacimiento. */
+  bmr: number | null;
   todayDay: NutritionDay | null;
   week: NutritionDay[];
   targets: NutritionTargets;
   maintenance: MaintenanceEstimate | null;
   progress: MaintenanceProgress;
-  suggestion: { kcal: number; deficit: number; weeklyKg: number } | null;
+  suggestion: { kcal: number; deficit: number; weeklyKg: number; floored: boolean } | null;
   weight: { latest: number | null; avg7: number | null; avgPrev7: number | null };
   inbody: { latest: BodyMetric | null; comparison: InBodyComparison | null; count: number };
   healthConnect: HealthConnectState;
@@ -243,33 +264,47 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.le
 
 export async function loadNutritionView(db: Db, profileId: string, now: Date = new Date()): Promise<NutritionView> {
   const today = localDateKey(now);
-  const [all, targets, weights, metrics, hc] = await Promise.all([
+  const [all, targets, weights, metrics, hc, confirmed, profile] = await Promise.all([
     listDays(db, profileId, addDays(today, -60), today),
     getTargets(db, profileId),
     weighIns(db, profileId),
     bodyMetricsRepo.list(db, profileId),
     getHealthConnectState(db, profileId),
+    getConfirmedDays(db, profileId),
+    profilesRepo.getById(db, profileId),
   ]);
-  const { estimate, progress } = estimateMaintenance(
-    all.map((d) => ({ localDate: d.localDate, kcal: d.kcal, logged: isLogged(d) })),
-    weights,
-    today,
-  );
   const inWeights = (from: string, to: string) => weights.filter((w) => w.localDate >= from && w.localDate <= to).map((w) => w.kg);
   const avg7 = avg(inWeights(addDays(today, -6), today));
   const avgPrev7 = avg(inWeights(addDays(today, -13), addDays(today, -7)));
   const latestWeight = [...metrics].reverse().find((m) => m.weightKg != null)?.weightKg ?? null;
+  const age = profile?.birthYear ? now.getFullYear() - profile.birthYear : null;
+  const bmrRaw = bmrMifflinMale(avg7 ?? latestWeight, profile?.heightCm ?? null, age);
+  const bmr = bmrRaw != null ? Math.round(bmrRaw) : null;
+  const partialOf = (d: NutritionDay) =>
+    d.localDate !== today && isLogged(d) && isPartialDay(d.kcal, targets.kcal) && !confirmed.includes(d.localDate);
+  const partialDays = all.filter(partialOf).map((d) => d.localDate);
+  const { estimate, progress } = estimateMaintenance(
+    all.map((d) => ({ localDate: d.localDate, kcal: d.kcal, logged: isLogged(d), partial: partialOf(d) })),
+    weights,
+    today,
+    bmr,
+  );
+  const weightNow = avg7 ?? latestWeight;
   const inbodies = metrics.filter((m) => m.source === 'inbody');
   const latestIb = inbodies[inbodies.length - 1] ?? null;
   const prevIb = inbodies[inbodies.length - 2] ?? null;
   return {
     today,
+    partialDays,
+    confirmedDays: confirmed,
+    bmr,
     todayDay: all.find((d) => d.localDate === today) ?? null,
     week: all.filter((d) => d.localDate >= addDays(today, -6)).reverse(),
     targets,
     maintenance: estimate,
     progress,
-    suggestion: estimate && (avg7 ?? latestWeight) ? suggestedTarget(estimate.tdee, (avg7 ?? latestWeight)!, targets.lossRatePct) : null,
+    suggestion:
+      estimate && !estimate.implausible && weightNow ? suggestedTarget(estimate.tdee, weightNow, targets.lossRatePct, bmr) : null,
     weight: { latest: latestWeight, avg7, avgPrev7 },
     inbody: { latest: latestIb, comparison: latestIb && prevIb ? compareInBody(prevIb, latestIb) : null, count: inbodies.length },
     healthConnect: hc,

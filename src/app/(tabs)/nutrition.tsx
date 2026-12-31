@@ -175,7 +175,7 @@ export default function NutritionScreen() {
       {view ? (
         <>
           <TodayCard view={view} />
-          <WeekCard view={view} />
+          <WeekCard view={view} onChanged={() => void load()} />
           <MaintenanceCard view={view} onChanged={() => void load()} />
           <WeightCard view={view} onChanged={() => void load().then(() => refresh(db))} />
           <InBodyCard view={view} onChanged={() => void load().then(() => refresh(db))} />
