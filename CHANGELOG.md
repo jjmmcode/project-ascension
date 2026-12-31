@@ -11,7 +11,7 @@ Todo sale del historial real de Git y de GitHub Actions. Formato basado en [Keep
 
 Primera versión que se considera estable para uso diario en Android: entrenamiento, cardio, nutrición y progresión RPG completos y probados (214 pruebas automáticas).
 
-- Versión de la app 1.0.0 y `versionCode` 2.
+- Versión de la app 1.0.0 (el `versionCode` sigue siendo 100 + número de build, desde `app.config.js`).
 - Cada etiqueta `v*` compila y publica un APK permanente en su Release.
 - `CHANGELOG.md` con todo el historial, y diagramas de arquitectura y mapa mental en `docs/DIAGRAMS.md`.
 

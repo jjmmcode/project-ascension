@@ -10,7 +10,7 @@
     "backgroundColor": "#080B14",
     "android": {
       "package": "com.jjmmcode.ascension",
-      "versionCode": 2,
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#080B14",
         "foregroundImage": "./assets/android-icon-foreground.png",
