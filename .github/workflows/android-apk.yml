@@ -1,10 +1,13 @@
 # Compila un APK instalable en cada push y lo publica como Release de GitHub.
-# Desde el teléfono: GitHub → Releases → "APK <rama>" → descargar e instalar.
+# - Push a una rama: reemplaza el Release «apk-<rama>» (el APK de prueba más reciente).
+# - Etiqueta vX.Y.Z: crea un Release permanente de esa versión, con su APK y las notas del CHANGELOG.
+# Desde el teléfono: GitHub → Releases → descargar e instalar.
 name: APK Android
 
 on:
   push:
     branches: [main, 'feat/**']
+    tags: ['v*']
   workflow_dispatch:
 
 concurrency:
@@ -55,6 +58,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            # Versión estable: Release permanente con el APK y la sección del CHANGELOG
+            TAG="$GITHUB_REF_NAME"
+            VER="${TAG#v}"
+            APK="project-ascension-${TAG}.apk"
+            cp android/app/build/outputs/apk/release/app-release.apk "$APK"
+            awk -v v="$VER" '$0 ~ "^## \\[" v "\\]" {f=1; print; next} /^## \[/ && f {exit} f' CHANGELOG.md > notes.md
+            printf '\n---\nBuild %s · commit %s. Instálalo encima de la versión anterior: tus datos se conservan.\n' "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" >> notes.md
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" "$APK" --clobber
+              gh release edit "$TAG" --notes-file notes.md --prerelease=false
+            else
+              gh release create "$TAG" "$APK" --verify-tag --title "Project Ascension ${TAG}" --notes-file notes.md
+            fi
+            exit 0
+          fi
           TAG="apk-${GITHUB_REF_NAME//\//-}"
           APK="project-ascension-${GITHUB_REF_NAME//\//-}.apk"
           cp android/app/build/outputs/apk/release/app-release.apk "$APK"

@@ -23,3 +23,11 @@ Cada etapa termina con: `npm run typecheck` ✅ · `npm test` ✅ · bundle Andr
 | Entrega 3 | Penitencia, emblema roto, modo descanso, XP doble de regreso, sonidos | ✅ |
 | Fase 2 | Caminadora: kcal ACSM, RES, eje Cardio, línea para Fitia | ✅ |
 | Fase 3 | Nutrición vía Health Connect (Fitia), mantenimiento real, InBody mensual, atributo VIT (ver NUTRITION.md) | ✅ |
+
+## Diciembre de 2026 → v1.0.0
+
+| Entrega | Contenido | Estado |
+|---|---|---|
+| Fase 4 | Progresión de calidad: cumplimiento del objetivo, fuerza estimada, gráfico de fuerza/volumen, calidad de la serie y peso de trabajo | ✅ |
+| v1.0.0 | Primera versión estable en Android; historial en `CHANGELOG.md`, Releases por versión, diagramas en `docs/DIAGRAMS.md` y fuentes en `docs/BIBLIOGRAPHY.md` | ✅ |
+| Próximo | Leaderboard privado (cuando haya NAS) · versión iOS (pendiente de decidir) | ⏳ |

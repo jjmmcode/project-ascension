@@ -102,7 +102,8 @@ La lógica de juego es pura y determinista (se recalcula desde el historial), y 
 - [Arquitectura](docs/ARCHITECTURE.md) · [Modelo de datos](docs/DATA_MODEL.md)
 - [Sistema RPG](docs/RPG_SYSTEM.md) · [Físico, ranks y atributos](docs/PHYSIQUE.md)
 - [Penitencia, emblema roto y sonidos](docs/PENANCE.md) · [Caminadora](docs/CARDIO.md) · [Gasto energético](docs/ENERGY.md)
-- [Plan semanal](docs/TRAINING_PLAN.md) · [Hoja de ruta](docs/ROADMAP.md)
+- [Plan semanal](docs/TRAINING_PLAN.md) · [Nutrición](docs/NUTRITION.md) · [Hoja de ruta](docs/ROADMAP.md)
+- [Diagramas y mapa mental](docs/DIAGRAMS.md) · [Bibliografía](docs/BIBLIOGRAPHY.md) · [Historial de versiones](CHANGELOG.md)
 
 ## Créditos
 
